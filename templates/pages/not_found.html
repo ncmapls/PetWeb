@@ -1,0 +1,10 @@
+{{/* 404 внутри интерфейса: например, профиль с таким никнеймом не существует. */}}
+{{template "app" .}}
+
+{{define "title"}}Не найдено{{end}}
+
+{{define "content"}}
+<div class="empty">
+  <span class="empty-badge">Такого пользователя нет</span>
+</div>
+{{end}}

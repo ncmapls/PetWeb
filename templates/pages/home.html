@@ -1,0 +1,11 @@
+{{/* Главная: справа пустой экран с подсказкой, как в Telegram без открытого чата. */}}
+{{template "app" .}}
+
+{{define "title"}}PetWeb{{end}}
+{{define "bodyclass"}}is-home{{end}}
+
+{{define "content"}}
+<div class="empty">
+  <span class="empty-badge">Найдите собеседника через поиск слева</span>
+</div>
+{{end}}

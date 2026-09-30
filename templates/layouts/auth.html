@@ -1,0 +1,35 @@
+{{/*
+  Каркас "auth" — для входа, регистрации и первого заполнения профиля.
+  Как на странице входа Facebook: слева логотип и слоган, справа карточка
+  с формой (на телефоне — друг под другом). В углу — переключатель темы.
+  Страница вставляет свои блоки "title" и "content".
+*/}}
+{{define "auth"}}<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{template "title" .}} · PetWeb</title>
+  {{template "theme-init"}}
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="auth-body">
+  <div class="auth-theme">{{template "theme-switcher"}}</div>
+
+  <div class="auth-wrap">
+    <div class="auth-brand">
+      <div class="brand-row">
+        <span class="logo">{{template "logo"}}</span>
+        <span class="wordmark">PetWeb</span>
+      </div>
+      <p class="tagline">Общайтесь с друзьями и находите новых людей по никнейму.</p>
+    </div>
+
+    <main class="auth-card">
+      {{template "content" .}}
+    </main>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>{{end}}

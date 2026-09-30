@@ -1,0 +1,73 @@
+{{/*
+  Каркас "app" — основной интерфейс, смесь Facebook и Telegram:
+    • сверху, как в Facebook, — панель с логотипом, переключателем темы
+      и меню аккаунта под аватаркой;
+    • слева, как в Telegram, — поиск людей и список результатов;
+    • справа — содержимое страницы (блок "content").
+
+  Блок "bodyclass" страница может переопределить. Главная ставит
+  "is-home": на телефоне тогда видна левая панель, а на остальных
+  страницах — правая. Вернуться к списку можно по логотипу.
+*/}}
+{{define "app"}}<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{template "title" .}} · PetWeb</title>
+  {{template "theme-init"}}
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="app-body {{block "bodyclass" .}}{{end}}">
+  <header class="topbar">
+    <a class="brand" href="/" title="На главную">
+      <span class="logo">{{template "logo"}}</span>
+      <span class="wordmark">PetWeb</span>
+    </a>
+
+    <div class="topbar-actions">
+      {{template "theme-switcher"}}
+
+      {{/* Меню аккаунта — как в Facebook: карточка своего профиля и действия. */}}
+      <div class="dropdown">
+        <button class="avatar-btn" type="button" data-dropdown-toggle aria-haspopup="true" aria-label="Меню аккаунта">{{template "avatar" .Me}}</button>
+        <div class="dropdown-menu dropdown-menu--right" role="menu" hidden>
+          <a class="dropdown-profile" href="/u/{{.Me.Nickname}}">
+            {{template "avatar" .Me}}
+            <div class="chat-item-body">
+              <div class="chat-item-name">{{.Me.Nickname}}</div>
+              <div class="chat-item-sub">Открыть мой профиль</div>
+            </div>
+          </a>
+          <hr>
+          <a href="/settings">{{template "icon-edit"}}<span>Редактировать профиль</span></a>
+          <form method="post" action="/logout">
+            <button type="submit" class="danger">{{template "icon-logout"}}<span>Выйти</span></button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <aside class="sidebar">
+    <div class="sidebar-top">
+      <h2 class="sidebar-title">Люди</h2>
+      <label class="search">
+        {{template "icon-search"}}
+        <input id="search" type="search" placeholder="Поиск по никнейму" autocomplete="off" spellcheck="false" aria-label="Поиск по никнейму">
+      </label>
+    </div>
+
+    {{/* Сюда app.js выводит результаты поиска. */}}
+    <nav class="sidebar-list" id="results" aria-live="polite">
+      <p class="sidebar-hint">Введите никнейм, чтобы найти людей</p>
+    </nav>
+  </aside>
+
+  <main class="main">
+    {{template "content" .}}
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>{{end}}

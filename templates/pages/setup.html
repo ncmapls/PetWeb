@@ -1,0 +1,16 @@
+{{/* Регистрация — шаг 2 из 2: никнейм, аватар, «о себе», дата рождения. */}}
+{{template "auth" .}}
+
+{{define "title"}}Ваш профиль{{end}}
+
+{{define "content"}}
+<p class="step">Шаг 2 из 2</p>
+<h1>Расскажите о себе</h1>
+<p class="subtitle">Никнейм обязателен — по нему вас найдут. Остальное можно заполнить позже.</p>
+
+{{template "profile_form" .}}
+
+<form class="switch" method="post" action="/logout">
+  <button class="link" type="submit">Выйти из аккаунта</button>
+</form>
+{{end}}

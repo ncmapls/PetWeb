@@ -1,0 +1,31 @@
+{{/* Регистрация — шаг 1 из 2: только логин и пароль. */}}
+{{template "auth" .}}
+
+{{define "title"}}Регистрация{{end}}
+
+{{define "content"}}
+<p class="step">Шаг 1 из 2</p>
+<h1>Создайте аккаунт</h1>
+<p class="subtitle">Логин нужен только для входа — другие его не увидят</p>
+
+<form class="form" method="post" action="/register">
+  <div class="field">
+    <input id="login" name="login" value="{{.Form.Login}}" placeholder=" " required autofocus
+           minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}" autocomplete="username" spellcheck="false">
+    <label for="login">Логин</label>
+    <p class="field-hint">3–32 символа: латиница, цифры, «_», «.», «-»</p>
+  </div>
+  <div class="field">
+    <input id="password" type="password" name="password" placeholder=" " required minlength="6" maxlength="72" autocomplete="new-password">
+    <label for="password">Пароль</label>
+  </div>
+  <div class="field">
+    <input id="password_confirm" type="password" name="password_confirm" placeholder=" " required minlength="6" maxlength="72" autocomplete="new-password">
+    <label for="password_confirm">Повторите пароль</label>
+  </div>
+  {{if .Error}}<div class="alert" role="alert">{{.Error}}</div>{{end}}
+  <button class="btn" type="submit">Продолжить</button>
+</form>
+
+<p class="switch">Уже есть аккаунт? <a href="/login">Войти</a></p>
+{{end}}

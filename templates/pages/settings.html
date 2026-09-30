@@ -1,0 +1,16 @@
+{{/* Редактирование профиля — та же форма, что при регистрации, но внутри интерфейса. */}}
+{{template "app" .}}
+
+{{define "title"}}Редактировать профиль{{end}}
+
+{{define "content"}}
+<section class="scroll">
+  <div class="card card-narrow">
+    <div class="card-head">
+      <a class="icon-btn" href="/u/{{.Me.Nickname}}" aria-label="Назад к профилю">{{template "icon-back"}}</a>
+      <h2 class="card-title card-title--grow">Редактировать профиль</h2>
+    </div>
+    {{template "profile_form" .}}
+  </div>
+</section>
+{{end}}
