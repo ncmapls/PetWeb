@@ -1,0 +1,79 @@
+{{/*
+  Страница профиля /u/{nickname} — в духе Facebook:
+    • шапка: обложка, круглый аватар, частично заходящий на неё, имя и кнопка;
+    • ниже две колонки: «Информация» (узкая) и «Фотографии» (широкая).
+  Обложка окрашена в тот же цвет, что и аватар-заглушка пользователя,
+  а если есть фото аватара — сверху кладётся его размытая копия.
+  На своём профиле (.IsOwn) доступны редактирование, загрузка и удаление фото.
+*/}}
+{{template "app" .}}
+
+{{define "title"}}@{{.Profile.Nickname}}{{end}}
+
+{{define "content"}}
+<section class="scroll">
+  <div class="profile-head">
+    <div class="cover c{{.Profile.AvatarColor}}">
+      {{if .Profile.Avatar}}<img class="cover-img" src="{{mediaURL .Profile.Avatar}}" alt="">{{end}}
+    </div>
+    <div class="profile-bar">
+      <div class="profile-avatar">{{template "avatar" .Profile}}</div>
+      <div class="profile-titles">
+        <h1 class="profile-name">{{.Profile.Nickname}}</h1>
+        <p class="profile-sub">@{{.Profile.Nickname}} · фотографий: {{len .Photos}}</p>
+      </div>
+      {{if .IsOwn}}
+      <a class="btn btn-secondary" href="/settings">{{template "icon-edit"}} Редактировать профиль</a>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="profile-grid">
+    <div class="card">
+      <h2 class="card-title">Информация</h2>
+      <ul class="info">
+        {{if .Profile.About}}
+        <li>{{template "icon-info"}}<div><p class="info-value about">{{.Profile.About}}</p><p class="info-label">О себе</p></div></li>
+        {{end}}
+        <li>{{template "icon-at"}}<div><p class="info-value">@{{.Profile.Nickname}}</p><p class="info-label">Никнейм</p></div></li>
+        {{with birthday .Profile.BirthDate}}
+        <li>{{template "icon-calendar"}}<div><p class="info-value">{{.}}</p><p class="info-label">День рождения</p></div></li>
+        {{end}}
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">Фотографии <span class="count">{{len .Photos}}</span></h2>
+        {{if .IsOwn}}
+        <form method="post" action="/photos" enctype="multipart/form-data">
+          <label class="btn btn-small">
+            {{template "icon-plus"}} Добавить
+            <input type="file" name="photos" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden data-autosubmit>
+          </label>
+        </form>
+        {{end}}
+      </div>
+
+      {{if .Error}}<div class="alert" role="alert">{{.Error}}</div>{{end}}
+
+      {{if .Photos}}
+      <div class="gallery">
+        {{range .Photos}}
+        <figure class="photo">
+          <img src="{{mediaURL .Filename}}" alt="" loading="lazy">
+          {{if $.IsOwn}}
+          <form method="post" action="/photos/{{.ID}}/delete" data-confirm="Удалить эту фотографию?">
+            <button class="photo-del" type="submit" aria-label="Удалить фото">{{template "icon-trash"}}</button>
+          </form>
+          {{end}}
+        </figure>
+        {{end}}
+      </div>
+      {{else}}
+      <p class="muted">{{if .IsOwn}}Здесь пока пусто — добавьте первые фотографии.{{else}}Фотографий пока нет.{{end}}</p>
+      {{end}}
+    </div>
+  </div>
+</section>
+{{end}}

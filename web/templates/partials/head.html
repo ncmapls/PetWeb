@@ -1,0 +1,23 @@
+{{/*
+  head.html — общее содержимое <head> для обоих каркасов:
+  кодировка, адаптивность, заголовок вкладки, ранняя установка темы,
+  стили и скрипты.
+
+  Порядок CSS важен: сначала цветовые токены тем, потом базовые стили,
+  компоненты, каркас и в конце — стили отдельных страниц.
+  JS подключается как модуль: такой скрипт выполняется после разбора
+  HTML (как defer), а main.js сам подгружает остальные модули.
+*/}}
+{{define "head"}}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{template "title" .}} · PetWeb</title>
+  {{template "theme-init"}}
+  <link rel="stylesheet" href="/static/css/themes.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/auth.css">
+  <link rel="stylesheet" href="/static/css/profile.css">
+  <script type="module" src="/static/js/main.js"></script>
+{{end}}

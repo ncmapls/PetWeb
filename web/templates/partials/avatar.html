@@ -1,0 +1,9 @@
+{{/*
+  avatar.html — аватар пользователя. Принимает *model.User.
+  Есть фото — показываем картинку, нет — цветной кружок с первой буквой
+  никнейма (или логина, пока никнейм не выбран), как в Telegram.
+  Цвет кружка выбирает метод User.AvatarColor. Размер задаёт CSS
+  родительского элемента.
+  Использование: {{template "avatar" .Me}}.
+*/}}
+{{define "avatar"}}{{if .Avatar}}<img class="avatar" src="{{mediaURL .Avatar}}" alt="">{{else}}<span class="avatar c{{.AvatarColor}}">{{initial (or .Nickname .Login)}}</span>{{end}}{{end}}

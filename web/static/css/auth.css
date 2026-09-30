@@ -1,0 +1,70 @@
+/*
+  auth.css — страницы входа, регистрации и первого заполнения профиля
+  (templates/layouts/auth.html). Как у Facebook: слева логотип и слоган,
+  справа карточка с формой; на узких экранах — друг под другом.
+*/
+
+.auth-body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 72px 16px 32px;
+}
+/* Переключатель темы в правом верхнем углу. */
+.auth-theme { position: fixed; top: 14px; right: 16px; z-index: 5; }
+.auth-wrap {
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  align-items: center;
+  gap: 56px;
+  width: 100%;
+  max-width: 980px;
+}
+
+/* ---------- Левая колонка: логотип и слоган ---------- */
+.brand-row { display: flex; align-items: center; gap: 12px; }
+.auth-brand .logo { width: 64px; height: 64px; }
+.auth-brand .logo svg { width: 38px; height: 38px; }
+.auth-brand .wordmark { font-size: 52px; }
+.tagline { margin: 16px 0 0; font-size: 26px; line-height: 1.25; max-width: 460px; }
+
+/* ---------- Правая колонка: карточка с формой ---------- */
+.auth-card {
+  width: 100%;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+.auth-card h1 { margin: 0 0 6px; font-size: 22px; }
+.subtitle { margin: 0; color: var(--muted); }
+/* «Шаг 1 из 2» над заголовком. */
+.step {
+  margin: 0 0 6px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* Строка «Нет аккаунта? Зарегистрироваться» под формой. */
+.switch {
+  margin: 20px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* ---------- Узкие экраны ---------- */
+@media (max-width: 860px) {
+  .auth-wrap { grid-template-columns: minmax(0, 400px); justify-content: center; gap: 24px; }
+  .auth-brand { text-align: center; }
+  .brand-row { justify-content: center; }
+  .auth-brand .logo { width: 48px; height: 48px; }
+  .auth-brand .logo svg { width: 28px; height: 28px; }
+  .auth-brand .wordmark { font-size: 38px; }
+  .tagline { font-size: 18px; margin: 8px auto 0; }
+}

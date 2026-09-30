@@ -1,0 +1,30 @@
+{{/*
+  theme.html — всё про темы оформления.
+*/}}
+
+{{/*
+  Переключатель тем: кнопка + выпадающий список из 4 вариантов.
+  Выбор обрабатывает static/js/theme.js: сохраняет его в localStorage
+  и ставит атрибут data-theme на <html>, а CSS (themes.css) подменяет
+  цветовые токены. Галочка у выбранной темы видна при aria-checked="true".
+*/}}
+{{define "theme-switcher"}}
+<div class="dropdown">
+  <button class="icon-btn icon-btn--filled" type="button" data-dropdown-toggle aria-haspopup="true" aria-label="Тема оформления" title="Тема оформления">{{template "icon-theme"}}</button>
+  <div class="dropdown-menu dropdown-menu--right" role="menu" hidden>
+    <p class="dropdown-title">Тема оформления</p>
+    <button type="button" role="menuitemradio" data-theme-value="light">{{template "icon-sun"}}<span>Светлая</span>{{template "icon-check"}}</button>
+    <button type="button" role="menuitemradio" data-theme-value="dark">{{template "icon-moon"}}<span>Тёмная</span>{{template "icon-check"}}</button>
+    <button type="button" role="menuitemradio" data-theme-value="night">{{template "icon-night"}}<span>Ночная синяя</span>{{template "icon-check"}}</button>
+    <button type="button" role="menuitemradio" data-theme-value="system">{{template "icon-monitor"}}<span>Как в системе</span>{{template "icon-check"}}</button>
+  </div>
+</div>
+{{end}}
+
+{{/*
+  Мини-скрипт для <head>: применяет сохранённую тему ДО отрисовки страницы.
+  Модули JS выполняются позже, и без этого скрипта страница на мгновение
+  мигала бы светлой темой. Ключ "theme" должен совпадать с KEY в theme.js.
+  try/catch — localStorage бывает недоступен (например, в приватном режиме).
+*/}}
+{{define "theme-init"}}<script>try{var t=localStorage.getItem("theme");if(t&&t!=="system")document.documentElement.dataset.theme=t}catch(e){}</script>{{end}}

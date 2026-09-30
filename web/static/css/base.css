@@ -1,0 +1,141 @@
+/*
+  base.css — основа: сброс стилей, шрифт, ссылки, иконки, логотип,
+  аватары, кнопки и мелкие текстовые элементы. Используется на всех страницах.
+*/
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--app-bg);
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+hr { border: 0; border-top: 1px solid var(--border); margin: 6px 8px; }
+
+/* ---------- Иконки ---------- */
+/* Все иконки — линейные SVG, цвет наследуется от текста. */
+.icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Логотип ---------- */
+.logo {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  flex-shrink: 0;
+}
+.logo svg { width: 24px; height: 24px; }
+.wordmark { color: var(--accent); font-weight: 800; font-size: 24px; letter-spacing: -0.02em; }
+
+/* ---------- Аватары ---------- */
+/* Размер по умолчанию 40px; в разных местах его переопределяют. */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  color: #fff;
+  font-weight: 600;
+  font-size: 17px;
+  user-select: none;
+}
+/* 7 градиентов для аватаров без фото (как в Telegram) — номер выбирает
+   метод User.AvatarColor на сервере. Эти же классы красят обложку профиля. */
+.c0 { background: linear-gradient(135deg, #ff8a6b, #ff5277); }
+.c1 { background: linear-gradient(135deg, #ffc15e, #ff8a3d); }
+.c2 { background: linear-gradient(135deg, #b18cff, #7b5cff); }
+.c3 { background: linear-gradient(135deg, #7ee08a, #3dbb6a); }
+.c4 { background: linear-gradient(135deg, #6ee0e8, #2fa9d9); }
+.c5 { background: linear-gradient(135deg, #7fa6ff, #4f6cff); }
+.c6 { background: linear-gradient(135deg, #ff9ad5, #ec5fae); }
+
+/* ---------- Кнопки ---------- */
+/* Основная кнопка — плоская синяя, как в Facebook. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.btn:hover { background: var(--accent-hover); text-decoration: none; }
+.btn:active { transform: scale(0.98); }
+.btn .icon { width: 18px; height: 18px; stroke-width: 2.2; }
+.btn-small { height: 34px; padding: 0 12px; font-size: 14px; }
+/* Второстепенная — серая, как «Редактировать профиль» в Facebook. */
+.btn-secondary { background: var(--surface-2); color: var(--text); }
+.btn-secondary:hover { background: var(--hover); filter: brightness(0.96); }
+
+/* Круглая кнопка-иконка. */
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.icon-btn:hover { background: var(--hover); text-decoration: none; }
+/* Серая заливка — как кнопки справа в шапке Facebook. */
+.icon-btn--filled { background: var(--surface-2); color: var(--text); }
+.icon-btn--filled:hover { background: var(--hover); filter: brightness(0.94); }
+
+/* Кнопка, которая выглядит как ссылка (например, «Выйти» в форме). */
+.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.link:hover { text-decoration: underline; }
+
+/* ---------- Текст ---------- */
+.alert {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  font-size: 14px;
+}
+.hint { margin: -8px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+.muted { color: var(--muted); margin: 8px 0; }

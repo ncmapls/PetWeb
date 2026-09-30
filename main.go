@@ -1,63 +1,90 @@
-// PetWeb — веб-мессенджер в стиле Telegram.
-// Этот файл — точка входа: открывает базу, загружает шаблоны,
-// регистрирует маршруты и запускает HTTP-сервер.
+// PetWeb — веб-мессенджер. Этот файл — точка входа (запуск: go run .).
+//
+// Здесь только «сборка» приложения из частей: читаем настройки,
+// открываем базу и хранилище картинок, загружаем шаблоны и запускаем
+// HTTP-сервер. Вся логика живёт в пакетах internal/.
 package main
 
 import (
-	"database/sql"
-	"embed"
-	"html/template"
+	"context"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/ncmapls/PetWeb/internal/config"
+	"github.com/ncmapls/PetWeb/internal/media"
+	"github.com/ncmapls/PetWeb/internal/server"
+	"github.com/ncmapls/PetWeb/internal/storage"
+	"github.com/ncmapls/PetWeb/internal/view"
+	"github.com/ncmapls/PetWeb/web"
 )
 
-// assets содержит HTML-шаблоны и статику (CSS, JS).
-// Директива go:embed вшивает эти папки прямо в бинарник при компиляции,
-// поэтому для запуска достаточно одного исполняемого файла.
-//
-//go:embed templates static
-var assets embed.FS
-
-const (
-	dbPath    = "petweb.db" // файл базы SQLite (создаётся автоматически)
-	uploadDir = "uploads"   // папка для аватарок и фотографий пользователей
-)
-
-// App хранит общие зависимости всех HTTP-обработчиков.
-// Обработчики объявлены как методы App, поэтому получают доступ
-// к базе и шаблонам через a.db и a.templates без глобальных переменных.
-type App struct {
-	db        *sql.DB
-	templates map[string]*template.Template // имя страницы -> готовый шаблон
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
 }
 
-// main собирает приложение по шагам и падает с понятной ошибкой,
-// если какой-то шаг не удался (нет прав на папку, битая база и т.п.).
-func main() {
-	db, err := openDB(dbPath)
+// run собирает и запускает приложение, а по Ctrl+C корректно его
+// останавливает. Код вынесен из main, чтобы все defer (например,
+// закрытие базы) точно выполнились: log.Fatal завершает программу
+// сразу, не вызывая defer.
+func run() error {
+	cfg := config.Load()
+
+	store, err := storage.Open(cfg.DBPath)
 	if err != nil {
-		log.Fatalf("база данных: %v", err)
+		return fmt.Errorf("база данных: %w", err)
 	}
-	defer db.Close()
-
-	if err := os.MkdirAll(uploadDir, 0o755); err != nil {
-		log.Fatalf("папка загрузок: %v", err)
+	defer store.Close()
+	if err := store.DeleteExpiredSessions(); err != nil {
+		log.Printf("очистка сессий: %v", err)
 	}
 
-	tpls, err := loadTemplates()
+	images, err := media.New(cfg.UploadDir)
 	if err != nil {
-		log.Fatalf("шаблоны: %v", err)
+		return fmt.Errorf("папка загрузок: %w", err)
 	}
 
-	app := &App{db: db, templates: tpls}
-	app.deleteExpiredSessions()
-
-	// Адрес можно переопределить переменной окружения ADDR, например ADDR=:3000.
-	addr := os.Getenv("ADDR")
-	if addr == "" {
-		addr = ":8080"
+	views, err := view.New(web.Templates)
+	if err != nil {
+		return fmt.Errorf("шаблоны: %w", err)
 	}
-	log.Printf("PetWeb запущен: http://localhost%s", addr)
-	log.Fatal(http.ListenAndServe(addr, app.routes()))
+
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           server.New(store, images, views, web.Static).Handler(),
+		ReadHeaderTimeout: 10 * time.Second, // не даём «медленным» клиентам держать соединения вечно
+	}
+
+	// ctx отменится, когда придёт Ctrl+C (SIGINT) или SIGTERM.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// Сервер работает в отдельной горутине, а run ждёт либо ошибку
+	// запуска (например, порт занят), либо сигнал остановки.
+	errc := make(chan error, 1)
+	go func() { errc <- srv.ListenAndServe() }()
+	log.Printf("PetWeb запущен: http://localhost%s", cfg.Addr)
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+
+	// Корректная остановка: новые соединения не принимаются,
+	// а текущим запросам даётся до 5 секунд, чтобы завершиться.
+	log.Println("Останавливаю сервер…")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }

@@ -1,0 +1,45 @@
+{{/*
+  profile_form.html — форма профиля, общая для /setup и /settings.
+  Принимает view.Page.
+
+  enctype="multipart/form-data" обязателен, иначе файл аватара не отправится.
+  Поля используют «плавающие» подписи в стиле Telegram:
+  placeholder=" " нужен CSS-селектору :placeholder-shown,
+  чтобы понять, пустое ли поле, и поднять подпись вверх.
+*/}}
+{{define "profile_form"}}
+<form class="form" method="post" enctype="multipart/form-data">
+  <label class="avatar-picker" title="Выбрать аватар">
+    <input type="file" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp" data-preview="avatar-preview" hidden>
+    <span class="avatar-picker-img" id="avatar-preview">
+      {{if .Me.Avatar}}<img src="{{mediaURL .Me.Avatar}}" alt="">{{else}}{{template "icon-camera"}}{{end}}
+    </span>
+    <span class="avatar-picker-badge">{{template "icon-plus"}}</span>
+  </label>
+  <p class="hint">Нажмите на круг, чтобы выбрать аватар (до 5 МБ)</p>
+  {{if .Me.Avatar}}
+  <label class="check"><input type="checkbox" name="remove_avatar" value="1"> Удалить текущий аватар</label>
+  {{end}}
+
+  <div class="field">
+    <input id="nickname" name="nickname" value="{{.Form.Nickname}}" placeholder=" " required
+           minlength="3" maxlength="33" pattern="@?[A-Za-z][A-Za-z0-9_]{2,31}" autocomplete="off" spellcheck="false">
+    <label for="nickname">Никнейм</label>
+    <p class="field-hint">Латиница, цифры и «_». По нему вас найдут в поиске.</p>
+  </div>
+
+  <div class="field">
+    <textarea id="about" name="about" rows="3" maxlength="500" placeholder=" ">{{.Form.About}}</textarea>
+    <label for="about">О себе</label>
+    <span class="counter" data-for="about"></span>
+  </div>
+
+  <div class="field field--static">
+    <input id="birth_date" type="date" name="birth_date" value="{{.Form.BirthDate}}" min="1900-01-01" max="{{today}}">
+    <label for="birth_date">Дата рождения</label>
+  </div>
+
+  {{if .Error}}<div class="alert" role="alert">{{.Error}}</div>{{end}}
+  <button class="btn" type="submit">{{if .Me.HasProfile}}Сохранить{{else}}Готово{{end}}</button>
+</form>
+{{end}}

@@ -1,0 +1,59 @@
+package server
+
+// routes.go — карта сайта: какой адрес какой обработчик вызывает.
+
+import (
+	"io/fs"
+	"mime"
+	"net/http"
+
+	"github.com/ncmapls/PetWeb/internal/media"
+)
+
+// Handler возвращает корневой обработчик со всеми маршрутами.
+//
+// Используется встроенный роутер net/http (Go 1.22+): он понимает метод
+// в шаблоне ("GET /login") и параметры пути ("/u/{nickname}"), которые
+// читаются через r.PathValue. Обёртки requireAuth / requireProfile
+// (middleware.go) пускают только вошедших пользователей и только
+// с заполненным профилем.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	// Файлы: статика вшита в бинарник, картинки лежат на диске.
+	mux.Handle("GET /static/", staticHandler(s.static))
+	mux.Handle("GET "+media.URLPrefix, s.images.Handler())
+
+	// Регистрация и вход — доступны всем.
+	mux.HandleFunc("GET /register", s.registerPage)
+	mux.HandleFunc("POST /register", s.registerSubmit)
+	mux.HandleFunc("GET /login", s.loginPage)
+	mux.HandleFunc("POST /login", s.loginSubmit)
+	mux.HandleFunc("POST /logout", s.logout)
+
+	// Заполнение профиля после регистрации — нужен только вход.
+	mux.HandleFunc("GET /setup", s.requireAuth(s.setupPage))
+	mux.HandleFunc("POST /setup", s.requireAuth(s.setupSubmit))
+
+	// Основная часть приложения — нужен вход и заполненный профиль.
+	// "{$}" означает «ровно /», иначе маршрут "/" ловил бы все адреса.
+	mux.HandleFunc("GET /{$}", s.requireProfile(s.home))
+	mux.HandleFunc("GET /settings", s.requireProfile(s.settingsPage))
+	mux.HandleFunc("POST /settings", s.requireProfile(s.settingsSubmit))
+	mux.HandleFunc("GET /u/{nickname}", s.requireProfile(s.profilePage))
+	mux.HandleFunc("POST /photos", s.requireProfile(s.photosUpload))
+	mux.HandleFunc("POST /photos/{id}/delete", s.requireProfile(s.photoDelete))
+	mux.HandleFunc("GET /api/search", s.requireProfile(s.searchAPI))
+
+	return logRequests(mux)
+}
+
+// staticHandler отдаёт CSS и JS по адресу /static/.
+func staticHandler(files fs.FS) http.Handler {
+	// На Windows Go берёт MIME-типы файлов из реестра, а там .js бывает
+	// записан как text/plain. Браузер тогда откажется запускать
+	// JS-модули (<script type="module">), поэтому задаём типы явно.
+	mime.AddExtensionType(".js", "text/javascript; charset=utf-8")
+	mime.AddExtensionType(".css", "text/css; charset=utf-8")
+	return http.StripPrefix("/static/", http.FileServerFS(files))
+}

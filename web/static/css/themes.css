@@ -1,0 +1,102 @@
+/*
+  themes.css — цветовые темы PetWeb.
+
+  Все цвета интерфейса заданы переменными (токенами). Правила ниже меняют
+  только значения токенов, остальной CSS от темы не зависит:
+    • без атрибута data-theme — светлая или тёмная по настройкам системы;
+    • <html data-theme="light|dark|night"> — тема, выбранная вручную.
+  Атрибут ставит js/theme.js (и мини-скрипт в <head> до отрисовки страницы).
+
+  Чтобы добавить новую тему, скопируйте любой блок, поменяйте значения
+  и добавьте пункт в переключатель (templates/partials/theme.html).
+*/
+
+/* ---------- Светлая (по умолчанию) — палитра Facebook ---------- */
+:root {
+  --accent: #1877f2;
+  --accent-hover: #166fe5;
+  --accent-soft: #e7f3ff;
+  --on-accent: #ffffff;
+  --app-bg: #f0f2f5;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --hover: #f2f3f5;
+  --text: #050505;
+  --muted: #65676b;
+  --border: #dadde1;
+  --danger: #e41e3f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.16), 0 2px 4px rgba(0, 0, 0, 0.08);
+  --pattern-bg: #dfe8f3;
+  --dots: rgba(24, 119, 242, 0.12);
+  --badge-bg: rgba(0, 0, 0, 0.35);
+  color-scheme: light;
+}
+
+/* ---------- Тёмная — тёмная палитра Facebook ----------
+   Одинаковый набор значений нужен в двух местах: для системной тёмной
+   темы (media-запрос) и для выбранной вручную (data-theme="dark"). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --accent: #2d88ff;
+    --accent-hover: #4596ff;
+    --accent-soft: rgba(45, 136, 255, 0.18);
+    --on-accent: #ffffff;
+    --app-bg: #18191a;
+    --surface: #242526;
+    --surface-2: #3a3b3c;
+    --hover: #313233;
+    --text: #e4e6eb;
+    --muted: #b0b3b8;
+    --border: #3e4042;
+    --danger: #ff5c6c;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.5);
+    --pattern-bg: #1c1e21;
+    --dots: rgba(255, 255, 255, 0.06);
+    --badge-bg: rgba(255, 255, 255, 0.12);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --accent: #2d88ff;
+  --accent-hover: #4596ff;
+  --accent-soft: rgba(45, 136, 255, 0.18);
+  --on-accent: #ffffff;
+  --app-bg: #18191a;
+  --surface: #242526;
+  --surface-2: #3a3b3c;
+  --hover: #313233;
+  --text: #e4e6eb;
+  --muted: #b0b3b8;
+  --border: #3e4042;
+  --danger: #ff5c6c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.5);
+  --pattern-bg: #1c1e21;
+  --dots: rgba(255, 255, 255, 0.06);
+  --badge-bg: rgba(255, 255, 255, 0.12);
+  color-scheme: dark;
+}
+
+/* ---------- Ночная синяя — как ночная тема Telegram ---------- */
+:root[data-theme="night"] {
+  --accent: #5288c1;
+  --accent-hover: #6399d2;
+  --accent-soft: rgba(106, 178, 242, 0.15);
+  --on-accent: #ffffff;
+  --app-bg: #0e1621;
+  --surface: #17212b;
+  --surface-2: #242f3d;
+  --hover: #202b36;
+  --text: #f5f5f5;
+  --muted: #7f91a4;
+  --border: #0e1621;
+  --danger: #ef5b5b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.55);
+  --pattern-bg: #0e1621;
+  --dots: rgba(106, 178, 242, 0.08);
+  --badge-bg: rgba(255, 255, 255, 0.1);
+  color-scheme: dark;
+}

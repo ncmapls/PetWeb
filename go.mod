@@ -1,4 +1,4 @@
-module petweb
+module github.com/ncmapls/PetWeb
 
 go 1.25.3
 

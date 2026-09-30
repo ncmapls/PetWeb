@@ -1,0 +1,33 @@
+// Package config читает настройки приложения из переменных окружения.
+// Если переменная не задана, берётся значение по умолчанию, поэтому
+// для обычного запуска ничего настраивать не нужно.
+package config
+
+import (
+	"os"
+	"path/filepath"
+)
+
+// Config — все настройки PetWeb.
+type Config struct {
+	Addr      string // адрес HTTP-сервера, переменная ADDR (по умолчанию ":8080")
+	DBPath    string // файл базы SQLite, переменная DB_PATH (по умолчанию "data/petweb.db")
+	UploadDir string // папка для картинок, переменная UPLOAD_DIR (по умолчанию "data/uploads")
+}
+
+// Load собирает настройки из переменных окружения.
+func Load() Config {
+	return Config{
+		Addr:      env("ADDR", ":8080"),
+		DBPath:    env("DB_PATH", filepath.Join("data", "petweb.db")),
+		UploadDir: env("UPLOAD_DIR", filepath.Join("data", "uploads")),
+	}
+}
+
+// env возвращает значение переменной окружения key или fallback, если она пустая.
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}

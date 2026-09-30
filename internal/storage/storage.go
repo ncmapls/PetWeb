@@ -1,0 +1,103 @@
+// Package storage — работа с базой данных SQLite: схема таблиц и все
+// SQL-запросы приложения. Остальной код не пишет SQL сам, а вызывает
+// методы Store: так запросы лежат в одном месте и их проще менять.
+//
+// Запросы разложены по файлам: users.go, sessions.go, photos.go.
+package storage
+
+import (
+	"database/sql"
+	_ "embed"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	_ "modernc.org/sqlite" // драйвер SQLite на чистом Go: не нужен gcc/cgo
+
+	"github.com/ncmapls/PetWeb/internal/model"
+)
+
+// schema — содержимое schema.sql, вшитое в бинарник при компиляции.
+//
+//go:embed schema.sql
+var schema string
+
+var (
+	// ErrNotFound — запись не найдена.
+	ErrNotFound = errors.New("не найдено")
+	// ErrDuplicate — логин или никнейм уже заняты.
+	ErrDuplicate = errors.New("значение уже занято")
+)
+
+// Store — подключение к базе. Все запросы — его методы.
+type Store struct {
+	db *sql.DB
+}
+
+// Open открывает (или создаёт) файл базы и применяет схему.
+// Папка для файла создаётся автоматически.
+//
+// Параметры _pragma в строке подключения:
+//   - foreign_keys(1)    — включает проверку внешних ключей и ON DELETE CASCADE;
+//   - journal_mode(WAL)  — чтение не блокируется записью, работает быстрее;
+//   - busy_timeout(5000) — если база занята, ждать до 5 с, а не падать сразу.
+func Open(path string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	// ToSlash: в строке подключения SQLite ожидает прямые слэши
+	// даже на Windows ("data/petweb.db", а не "data\petweb.db").
+	dsn := "file:" + filepath.ToSlash(path) +
+		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := db.Exec(schema); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("применение схемы: %w", err)
+	}
+	return &Store{db: db}, nil
+}
+
+// Close закрывает базу. При этом SQLite переносит изменения
+// из журнала (файл -wal) в основной файл базы.
+func (s *Store) Close() error { return s.db.Close() }
+
+// ---------- Общие помощники ----------
+
+// userColumns — общий список колонок для всех SELECT по пользователям.
+// Таблица users везде используется под псевдонимом "u".
+// COALESCE превращает NULL-никнейм в "", чтобы его можно было прочитать в string.
+const userColumns = "u.id, u.login, COALESCE(u.nickname, ''), u.avatar, u.about, u.birth_date"
+
+// rowScanner — общий интерфейс *sql.Row и *sql.Rows, чтобы scanUser
+// работал и с одной строкой, и со списком.
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+// scanUser читает колонки userColumns в model.User (порядок важен!).
+func scanUser(r rowScanner) (*model.User, error) {
+	u := &model.User{}
+	if err := r.Scan(&u.ID, &u.Login, &u.Nickname, &u.Avatar, &u.About, &u.BirthDate); err != nil {
+		return nil, notFound(err)
+	}
+	return u, nil
+}
+
+// notFound заменяет sql.ErrNoRows на ErrNotFound, чтобы остальному
+// коду не нужно было знать про database/sql.
+func notFound(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
+}
+
+// isUniqueViolation распознаёт ошибку SQLite о нарушении UNIQUE.
+func isUniqueViolation(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed")
+}

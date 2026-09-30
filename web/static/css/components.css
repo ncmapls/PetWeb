@@ -1,0 +1,236 @@
+/*
+  components.css — переиспользуемые блоки интерфейса:
+  выпадающие меню, формы, карточки и просмотр фото на весь экран.
+*/
+
+/* ---------- Выпадающие меню (тема, аккаунт) ---------- */
+.dropdown { position: relative; }
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+  min-width: 300px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: pop 0.12s ease-out;
+}
+.dropdown-menu--right { left: auto; right: 0; }
+.dropdown-title { margin: 4px 8px 8px; font-weight: 700; font-size: 17px; }
+.dropdown-menu a,
+.dropdown-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.dropdown-menu a:hover,
+.dropdown-menu button:hover { background: var(--hover); text-decoration: none; }
+/* Иконки пунктов — в серых кружках, как в меню Facebook. */
+.dropdown-menu > a > .icon,
+.dropdown-menu > button > .icon,
+.dropdown-menu form .icon {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+}
+/* Подпись пункта занимает всё свободное место (галочка темы уходит вправо).
+   Аватар — тоже <span>, его исключаем, иначе круг растянется в овал. */
+.dropdown-menu span:not(.avatar) { flex: 1; }
+.dropdown-menu .danger { color: var(--danger); }
+.dropdown-menu .danger .icon { color: var(--danger); }
+/* Галочка у выбранной темы. */
+.dropdown-menu .icon-check { visibility: hidden; background: none; color: var(--accent); stroke-width: 2.4; }
+.dropdown-menu [aria-checked="true"] .icon-check { visibility: visible; }
+.dropdown-menu [aria-checked="true"] { font-weight: 600; }
+
+/* Своя карточка вверху меню аккаунта (как в Facebook). */
+.dropdown-profile { box-shadow: var(--shadow); margin-bottom: 4px; }
+.dropdown-profile .avatar { width: 40px; height: 40px; }
+@keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+
+/* ---------- Формы ---------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+  text-align: left;
+}
+
+/* Поле с «плавающей» подписью, как в Telegram: пока поле пустое,
+   подпись лежит внутри; при фокусе или вводе — уезжает на рамку. */
+.field { position: relative; }
+.field input,
+.field textarea {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.field textarea { resize: vertical; min-height: 96px; padding-bottom: 26px; }
+.field input:focus,
+.field textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.field label {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  padding: 0 5px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.3;
+  pointer-events: none;
+  transition: top 0.15s, font-size 0.15s, color 0.15s;
+}
+.field input:focus + label,
+.field textarea:focus + label,
+.field input:not(:placeholder-shown) + label,
+.field textarea:not(:placeholder-shown) + label,
+.field--static label {
+  top: -9px;
+  font-size: 12.5px;
+}
+.field input:focus + label,
+.field textarea:focus + label { color: var(--accent); }
+/* Невалидное заполненное поле подсвечиваем красным. */
+.field input:not(:placeholder-shown):not(:focus):invalid { border-color: var(--danger); }
+
+.field-hint { margin: 6px 4px 0; font-size: 12.5px; color: var(--muted); }
+.counter {
+  position: absolute;
+  right: 14px;
+  bottom: 9px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: -6px;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* Пока файлы загружаются, кнопка формы полупрозрачная и не нажимается. */
+form.is-loading .btn { opacity: 0.6; pointer-events: none; }
+
+/* Выбор аватара: круг с превью и значком «+». */
+.avatar-picker {
+  position: relative;
+  display: block;
+  width: 112px;
+  height: 112px;
+  margin: 0 auto;
+  cursor: pointer;
+}
+.avatar-picker-img {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: filter 0.15s;
+}
+.avatar-picker:hover .avatar-picker-img { filter: brightness(0.9); }
+.avatar-picker-img .icon { width: 40px; height: 40px; stroke-width: 1.5; }
+.avatar-picker-img img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-picker-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 3px solid var(--surface);
+}
+.avatar-picker-badge .icon { width: 16px; height: 16px; stroke-width: 2.6; }
+
+/* ---------- Карточки ---------- */
+.card {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.card-narrow { max-width: 600px; margin: 24px auto 0; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.card-title { margin: 0 0 12px; font-size: 20px; font-weight: 700; }
+.card-head .card-title { margin: 0; }
+.card-title--grow { flex: 1; }
+.count { color: var(--muted); font-weight: 400; }
+
+/* ---------- Просмотр фото на весь экран ---------- */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.9);
+  animation: fade 0.15s ease-out;
+}
+.lightbox img { max-width: 92vw; max-height: 88vh; border-radius: 8px; object-fit: contain; }
+.lightbox button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+}
+.lightbox button:hover { background: rgba(255, 255, 255, 0.24); }
+.lightbox .lb-close { top: 16px; right: 16px; }
+.lightbox .lb-prev { left: 16px; }
+.lightbox .lb-next { right: 16px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* ---------- Телефоны ---------- */
+@media (max-width: 768px) {
+  .card { border-radius: 0; }
+  .card-narrow { margin-top: 0; }
+  /* Стрелки просмотрщика — внизу по центру, под большим пальцем. */
+  .lightbox .lb-prev,
+  .lightbox .lb-next { top: auto; bottom: 20px; }
+  .lightbox .lb-prev { left: calc(50% - 60px); }
+  .lightbox .lb-next { right: calc(50% - 60px); }
+}
