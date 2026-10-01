@@ -12,7 +12,8 @@ import (
 type Config struct {
 	Addr      string // адрес HTTP-сервера, переменная ADDR (по умолчанию ":8080")
 	DBPath    string // файл базы SQLite, переменная DB_PATH (по умолчанию "data/petweb.db")
-	UploadDir string // папка для картинок, переменная UPLOAD_DIR (по умолчанию "data/uploads")
+	UploadDir string // папка для картинок профилей, переменная UPLOAD_DIR (по умолчанию "data/uploads")
+	FilesDir  string // папка для файлов из чатов, переменная FILES_DIR (по умолчанию "data/files")
 }
 
 // Load собирает настройки из переменных окружения.
@@ -21,6 +22,7 @@ func Load() Config {
 		Addr:      env("ADDR", ":8080"),
 		DBPath:    env("DB_PATH", filepath.Join("data", "petweb.db")),
 		UploadDir: env("UPLOAD_DIR", filepath.Join("data", "uploads")),
+		FilesDir:  env("FILES_DIR", filepath.Join("data", "files")),
 	}
 }
 

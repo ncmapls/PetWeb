@@ -30,6 +30,15 @@
   --pattern-bg: #dfe8f3;
   --dots: rgba(24, 119, 242, 0.12);
   --badge-bg: rgba(0, 0, 0, 0.35);
+  /* Пузыри сообщений: входящие (in) и свои (out). meta — время и галочки,
+     out-accent — кнопки и «волна» внутри своих пузырей. */
+  --bubble-in: #ffffff;
+  --bubble-in-meta: #8a8d91;
+  --bubble-out: #d8e8ff;
+  --bubble-out-text: #050505;
+  --bubble-out-meta: #3d7fd6;
+  --bubble-out-accent: #1877f2;
+  --bubble-shadow: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.12));
   color-scheme: light;
 }
 
@@ -55,6 +64,13 @@
     --pattern-bg: #1c1e21;
     --dots: rgba(255, 255, 255, 0.06);
     --badge-bg: rgba(255, 255, 255, 0.12);
+    --bubble-in: #303031;
+    --bubble-in-meta: #a8abaf;
+    --bubble-out: #1d5bb4;
+    --bubble-out-text: #ffffff;
+    --bubble-out-meta: rgba(255, 255, 255, 0.7);
+    --bubble-out-accent: #ffffff;
+    --bubble-shadow: none;
     color-scheme: dark;
   }
 }
@@ -76,6 +92,13 @@
   --pattern-bg: #1c1e21;
   --dots: rgba(255, 255, 255, 0.06);
   --badge-bg: rgba(255, 255, 255, 0.12);
+  --bubble-in: #303031;
+  --bubble-in-meta: #a8abaf;
+  --bubble-out: #1d5bb4;
+  --bubble-out-text: #ffffff;
+  --bubble-out-meta: rgba(255, 255, 255, 0.7);
+  --bubble-out-accent: #ffffff;
+  --bubble-shadow: none;
   color-scheme: dark;
 }
 
@@ -98,5 +121,12 @@
   --pattern-bg: #0e1621;
   --dots: rgba(106, 178, 242, 0.08);
   --badge-bg: rgba(255, 255, 255, 0.1);
+  --bubble-in: #182533;
+  --bubble-in-meta: #6d7f8f;
+  --bubble-out: #2b5278;
+  --bubble-out-text: #ffffff;
+  --bubble-out-meta: #7da8d3;
+  --bubble-out-accent: #ffffff;
+  --bubble-shadow: none;
   color-scheme: dark;
 }

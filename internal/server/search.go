@@ -1,9 +1,9 @@
 package server
 
 // search.go — поиск людей по никнейму для левой панели.
+// Клик по найденному человеку открывает чат с ним.
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 
@@ -40,24 +40,11 @@ func (s *Server) searchAPI(w http.ResponseWriter, r *http.Request, me *model.Use
 			results = append(results, searchResult{
 				Nickname: u.Nickname,
 				Avatar:   media.URL(u.Avatar),
-				About:    firstLine(u.About, 80),
+				About:    model.FirstLine(u.About, 80),
 				Color:    u.AvatarColor(),
 			})
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	json.NewEncoder(w).Encode(results)
-}
-
-// firstLine возвращает первую строку текста, обрезанную до max символов.
-// Работает по символам (rune), а не байтам, чтобы не разрезать кириллицу.
-func firstLine(s string, max int) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		s = s[:i]
-	}
-	if runes := []rune(s); len(runes) > max {
-		return string(runes[:max]) + "…"
-	}
-	return s
+	writeJSON(w, http.StatusOK, results)
 }

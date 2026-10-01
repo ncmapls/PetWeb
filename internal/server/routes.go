@@ -45,6 +45,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /photos/{id}/delete", s.requireProfile(s.photoDelete))
 	mux.HandleFunc("GET /api/search", s.requireProfile(s.searchAPI))
 
+	// Чаты: страница, история, отправка, отметка «прочитано» и файлы.
+	mux.HandleFunc("GET /chat/{nickname}", s.requireProfile(s.chatPage))
+	mux.HandleFunc("GET /chat/{nickname}/messages", s.requireProfile(s.chatMessages))
+	mux.HandleFunc("POST /chat/{nickname}/messages", s.requireProfile(s.sendMessage))
+	mux.HandleFunc("POST /chat/{nickname}/read", s.requireProfile(s.chatRead))
+	mux.HandleFunc("GET /files/{id}", s.requireProfile(s.chatFile))
+	mux.HandleFunc("GET /api/chats", s.requireProfile(s.dialogsAPI))
+	// Поток событий: новые сообщения и отметки о прочтении (events.go).
+	mux.HandleFunc("GET /events", s.requireProfile(s.events))
+
 	return logRequests(mux)
 }
 

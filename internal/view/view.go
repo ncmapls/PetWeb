@@ -3,9 +3,14 @@
 // Шаблоны лежат в web/templates и делятся на три вида:
 //   - layouts/  — каркасы: "app" (интерфейс после входа) и "auth"
 //     (вход, регистрация, первое заполнение профиля);
-//   - partials/ — переиспользуемые кусочки: <head>, иконки, аватар, формы;
+//   - partials/ — переиспользуемые кусочки: <head>, иконки, аватар, формы,
+//     сообщение и строка списка чатов;
 //   - pages/    — сами страницы. Каждая задаёт блоки "title" и "content",
 //     а каркас вставляет их в нужные места.
+//
+// Кроме целых страниц Renderer умеет рисовать отдельные кусочки
+// (Fragment): например, одно сообщение, которое сервер отправляет
+// в открытую вкладку, когда оно приходит.
 package view
 
 import (
@@ -27,12 +32,13 @@ const (
 	PageHome     = "home.html"
 	PageProfile  = "profile.html"
 	PageSettings = "settings.html"
+	PageChat     = "chat.html"
 	PageNotFound = "not_found.html"
 )
 
 var pages = []string{
 	PageLogin, PageRegister, PageSetup,
-	PageHome, PageProfile, PageSettings, PageNotFound,
+	PageHome, PageProfile, PageSettings, PageChat, PageNotFound,
 }
 
 // Form — значения, введённые в форму. При ошибке форма показывается
@@ -53,11 +59,17 @@ type Page struct {
 	Profile *model.User   // чей профиль открыт (страница /u/{nickname})
 	Photos  []model.Photo // фотографии этого профиля
 	IsOwn   bool          // открыт свой профиль — показываем кнопки управления
+
+	Dialogs  []Dialog    // список чатов в левой панели
+	Peer     *model.User // с кем открыт чат (страница /chat/{nickname})
+	Messages []Message   // сообщения этого чата, от старых к новым
+	HasMore  bool        // в чате есть сообщения старше показанных
 }
 
 // Renderer хранит заранее разобранные шаблоны всех страниц.
 type Renderer struct {
 	templates map[string]*template.Template
+	fragments *template.Template // только partials — для Fragment
 }
 
 // New разбирает шаблоны один раз при старте, чтобы не делать этого
@@ -77,7 +89,24 @@ func New(fsys fs.FS) (*Renderer, error) {
 		}
 		r.templates[page] = t
 	}
+	fragments, err := template.New("fragments").Funcs(funcs).ParseFS(fsys, "partials/*.html")
+	if err != nil {
+		return nil, fmt.Errorf("partials: %w", err)
+	}
+	r.fragments = fragments
 	return r, nil
+}
+
+// Fragment отрисовывает в строку один кусочек из partials — например,
+// "message" (сообщение) или "dialog" (строку списка чатов). Сервер
+// отправляет такой HTML браузеру, а JS вставляет его в страницу: так
+// разметка сообщения описана в одном месте — в шаблоне, а не ещё и в JS.
+func (r *Renderer) Fragment(name string, data any) (string, error) {
+	var buf bytes.Buffer
+	if err := r.fragments.ExecuteTemplate(&buf, name, data); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
 }
 
 // Render отрисовывает страницу с HTTP-статусом status.

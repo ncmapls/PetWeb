@@ -1,0 +1,94 @@
+{{/*
+  Страница чата /chat/{nickname} — как открытый чат в Telegram:
+    • шапка с собеседником (клик — его профиль);
+    • лента сообщений на узорном фоне;
+    • внизу — поле ввода: скрепка для файлов, текст и справа кнопки
+      записи кружка и голосового (пока поле пустое) или «Отправить».
+  Без JavaScript форма тоже работает: отправляет текст и файлы обычным
+  POST. С JavaScript (static/js/chat.js и соседние модули) сообщения
+  уходят без перезагрузки страницы и приходят сразу, как их отправили.
+*/}}
+{{template "app" .}}
+
+{{define "title"}}{{.Peer.Nickname}}{{end}}
+{{define "bodyclass"}}is-chat{{end}}
+
+{{define "content"}}
+<section class="chat" data-peer-id="{{.Peer.ID}}" data-peer="{{.Peer.Nickname}}">
+  <header class="chat-head">
+    <a class="icon-btn chat-back" href="/" aria-label="К списку чатов">{{template "icon-back"}}</a>
+    <a class="chat-peer" href="/u/{{.Peer.Nickname}}" title="Открыть профиль">
+      {{template "avatar" .Peer}}
+      <span class="chat-peer-text">
+        <span class="chat-peer-name">{{.Peer.Nickname}}</span>
+        <span class="chat-peer-sub">@{{.Peer.Nickname}}</span>
+      </span>
+    </a>
+  </header>
+
+  {{/*
+    Лента сообщений. Контейнер прокрутки «перевёрнут» (column-reverse
+    в chat.css): чат сразу открывается на последних сообщениях и держится
+    за низ, пока догружаются картинки. data-more — есть ли история старше.
+  */}}
+  <div class="chat-scroll">
+    <div class="messages" id="messages" data-more="{{.HasMore}}">
+      {{- range .Messages}}{{template "message" .}}{{end}}
+      {{if not .Messages}}
+      <div class="chat-empty">
+        <div class="empty-badge">
+          <span class="chat-empty-icon">{{template "icon-chat"}}</span>
+          <b>Здесь пока пусто</b>
+          Напишите первое сообщение, запишите голосовое или кружок
+        </div>
+      </div>
+      {{end}}
+    </div>
+  </div>
+  <button class="scroll-down" type="button" aria-label="К последним сообщениям" hidden>{{template "icon-down"}}<span class="unread" hidden></span></button>
+
+  <form class="composer" id="composer" method="post" action="/chat/{{.Peer.Nickname}}/messages" enctype="multipart/form-data" data-max-size="{{maxFileSize}}">
+    {{if .Error}}<div class="alert composer-alert" role="alert">{{.Error}}</div>{{end}}
+    {{/* Выбранные, но ещё не отправленные файлы (заполняет composer.js). */}}
+    <div class="composer-tray" hidden></div>
+    <div class="composer-bar">
+      <div class="composer-box">
+        <label class="icon-btn composer-attach" title="Фото, видео или файл — до {{fileSize maxFileSize}}">
+          {{template "icon-clip"}}
+          <input type="file" name="file" multiple hidden>
+        </label>
+        <textarea name="text" rows="1" maxlength="4096" placeholder="Сообщение" aria-label="Сообщение"></textarea>
+      </div>
+      {{/* Кнопки записи скрыты, пока JS не проверит, что браузер умеет записывать. */}}
+      <button class="round-btn" type="button" data-record="circle" title="Записать видеосообщение" hidden>{{template "icon-video-note"}}</button>
+      <button class="round-btn" type="button" data-record="voice" title="Записать голосовое" hidden>{{template "icon-mic"}}</button>
+      <button class="round-btn round-btn--send" type="submit" title="Отправить">{{template "icon-send"}}</button>
+    </div>
+
+    {{/* Панель записи: видна вместо поля ввода, пока идёт запись. */}}
+    <div class="recorder" hidden>
+      <button class="icon-btn" type="button" data-rec="cancel" aria-label="Отменить запись">{{template "icon-trash"}}</button>
+      <span class="rec-dot" aria-hidden="true"></span>
+      <span class="rec-time">0:00</span>
+      <span class="rec-wave" aria-hidden="true"></span>
+      <button class="round-btn round-btn--send" type="button" data-rec="send" aria-label="Отправить запись">{{template "icon-send"}}</button>
+    </div>
+  </form>
+
+  {{/* Видоискатель кружка: круглое превью с камеры и кольцо — сколько осталось. */}}
+  <div class="circle-rec" hidden>
+    <div class="circle-rec-view">
+      <video muted playsinline></video>
+      <svg class="circle-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48.5"/></svg>
+    </div>
+  </div>
+
+  {{/* Иконки для элементов, которые создаёт JS (превью файлов, отправка). */}}
+  <template id="chat-icons">
+    <span data-icon="close">{{template "icon-close"}}</span>
+    <span data-icon="file">{{template "icon-file"}}</span>
+    <span data-icon="clock">{{template "icon-clock"}}</span>
+    <span data-icon="alert">{{template "icon-alert"}}</span>
+  </template>
+</section>
+{{end}}

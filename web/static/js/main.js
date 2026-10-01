@@ -12,9 +12,15 @@ import { initTheme } from "./theme.js";
 import { initSearch } from "./search.js";
 import { initForms } from "./forms.js";
 import { initLightbox } from "./lightbox.js";
+import { initPlayers } from "./players.js";
+import { initChat } from "./chat.js";
+import { initLive } from "./live.js";
 
 initDropdowns();
 initTheme();
 initSearch();
 initForms();
 initLightbox();
+initPlayers();
+initChat();
+initLive(); // последним: к моменту подключения к /events все подписчики уже на месте

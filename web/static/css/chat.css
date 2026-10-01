@@ -1,0 +1,575 @@
+/*
+  chat.css — страница чата (templates/pages/chat.html) в стиле Telegram:
+  шапка с собеседником, лента пузырей на узорном фоне, поле ввода,
+  голосовые, видеокружки, файлы и запись.
+  Цвета пузырей — токены --bubble-* из themes.css.
+*/
+
+/* ---------- Каркас: шапка, лента, поле ввода ---------- */
+.chat {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background-color: var(--pattern-bg);
+  background-image: radial-gradient(var(--dots) 1.5px, transparent 1.7px);
+  background-size: 22px 22px;
+}
+
+.chat-head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 60px;
+  padding: 6px 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.chat-back { display: none; } /* кнопка «назад» — только на телефоне */
+.chat-peer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 4px 10px 4px 4px;
+  border-radius: 10px;
+  color: var(--text);
+}
+.chat-peer:hover { background: var(--hover); text-decoration: none; }
+.chat-peer .avatar { width: 42px; height: 42px; }
+.chat-peer-text { display: flex; flex-direction: column; min-width: 0; }
+.chat-peer-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-peer-sub { color: var(--muted); font-size: 13px; }
+
+/* Лента. column-reverse «переворачивает» прокрутку: её отсчёт идёт от низа,
+   поэтому чат открывается на последних сообщениях и не прыгает, когда
+   сверху догружаются история и картинки (подробнее — в js/feed.js).
+   overflow-anchor: none — браузер сам ленту не подкручивает, это делает feed.js. */
+.chat-scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+/* Сообщения — колонкой по центру, прижаты к низу, пока их мало. */
+.messages {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12px 16px 8px;
+}
+.history-sentinel { flex-shrink: 0; height: 1px; }
+/* Пустой чат: карточка по центру — иконка, заголовок и подсказка. */
+.chat-empty { margin: auto; text-align: center; }
+.chat-empty .empty-badge { max-width: 300px; padding: 16px 20px; border-radius: 18px; }
+.chat-empty .empty-badge b { display: block; margin-bottom: 4px; font-size: 16px; }
+.chat-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+}
+.chat-empty-icon .icon { width: 28px; height: 28px; }
+
+/* Плашка с датой. sticky — пока листаешь день, его дата «прилипает» к верху. */
+.day {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  margin: 12px 0 4px;
+  pointer-events: none;
+}
+.day span {
+  padding: 4px 11px;
+  border-radius: 12px;
+  background: var(--badge-bg);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ---------- Пузыри ---------- */
+.msg { display: flex; margin-top: 8px; }
+.msg.out { justify-content: flex-end; }
+/* Сообщения одного автора подряд стоят плотнее, как в Telegram. */
+.msg.in + .msg.in,
+.msg.out + .msg.out { margin-top: 2px; }
+
+.bubble {
+  position: relative;
+  max-width: min(480px, 82%);
+  padding: 6px 10px 7px;
+  border-radius: 16px;
+  background: var(--bubble-in);
+  color: var(--text);
+  filter: var(--bubble-shadow);
+  overflow-wrap: anywhere;
+}
+.msg.out .bubble { background: var(--bubble-out); color: var(--bubble-out-text); }
+
+/* «Хвостик» у последнего сообщения в группе. :has(+ .msg.in) означает
+   «за ним сразу идёт входящее» — у последнего в группе такого соседа нет.
+   Форма хвостика — SVG-маска, а цвет он берёт у пузыря (inherit). */
+.msg.in:not(:has(+ .msg.in)) .bubble { border-bottom-left-radius: 0; }
+.msg.out:not(:has(+ .msg.out)) .bubble { border-bottom-right-radius: 0; }
+.msg.in:not(:has(+ .msg.in)) .bubble::before,
+.msg.out:not(:has(+ .msg.out)) .bubble::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 9px;
+  height: 17px;
+  background: inherit;
+}
+.msg.in:not(:has(+ .msg.in)) .bubble::before {
+  left: -9px;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 17'%3E%3Cpath d='M3 17h6V0c-.2 2.8-.9 5.8-2 8.8-.9 2.3-2.5 4.5-4.7 6.5A1 1 0 0 0 3 17z'/%3E%3C/svg%3E") no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 17'%3E%3Cpath d='M3 17h6V0c-.2 2.8-.9 5.8-2 8.8-.9 2.3-2.5 4.5-4.7 6.5A1 1 0 0 0 3 17z'/%3E%3C/svg%3E") no-repeat;
+}
+.msg.out:not(:has(+ .msg.out)) .bubble::before {
+  right: -9px;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 17'%3E%3Cpath d='M6 17H0V0c.2 2.8.9 5.8 2 8.8.9 2.3 2.5 4.5 4.7 6.5A1 1 0 0 1 6 17z'/%3E%3C/svg%3E") no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 17'%3E%3Cpath d='M6 17H0V0c.2 2.8.9 5.8 2 8.8.9 2.3 2.5 4.5 4.7 6.5A1 1 0 0 1 6 17z'/%3E%3C/svg%3E") no-repeat;
+}
+
+/* Текст. Невидимая «распорка» в конце — место под время, чтобы оно
+   не наезжало на последнюю строку, а вставало рядом с ней. */
+.msg-text { white-space: pre-wrap; }
+.msg-text::after { content: ""; display: inline-block; width: 42px; }
+.msg.out .msg-text::after { width: 60px; }
+.msg-text a { color: inherit; text-decoration: underline; }
+
+/* Время и галочки в правом нижнем углу пузыря. */
+.msg-meta {
+  position: absolute;
+  right: 9px;
+  bottom: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--bubble-in-meta);
+  font-size: 11.5px;
+  line-height: 1;
+  user-select: none;
+}
+.msg.out .msg-meta { color: var(--bubble-out-meta); }
+.msg-meta .icon { width: 13px; height: 13px; stroke-width: 2.2; } /* часики и «!» при отправке */
+
+/* ---------- Фото и видео ---------- */
+.bubble--photo,
+.bubble--video { padding: 3px; }
+.msg-photo,
+.msg-video {
+  display: block;
+  width: min(360px, 68vw);
+  border-radius: 13px;
+  overflow: hidden;
+}
+.msg-photo { background: rgba(0, 0, 0, 0.06); }
+.msg-photo img { display: block; width: 100%; max-height: 420px; object-fit: cover; cursor: zoom-in; }
+.msg-video { max-height: 420px; background: #000; }
+.bubble--photo .msg-text,
+.bubble--video .msg-text { padding: 5px 7px 2px; }
+/* Без подписи — без пузыря: только картинка и время поверх неё. */
+.bubble--photo:not(.has-text),
+.bubble--video:not(.has-text) { padding: 0; background: none; filter: none; }
+.bubble--photo:not(.has-text)::before,
+.bubble--video:not(.has-text)::before { display: none; }
+.bubble--photo:not(.has-text) .msg-meta,
+.bubble--video:not(.has-text) .msg-meta,
+.circle .msg-meta {
+  padding: 3px 7px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+}
+.bubble--photo:not(.has-text) .msg-meta { right: 8px; bottom: 8px; }
+/* У видео внизу кнопки плеера, поэтому время — сверху. */
+.bubble--video:not(.has-text) .msg-meta { top: 8px; right: 8px; bottom: auto; }
+
+/* ---------- Голосовые ---------- */
+.voice { display: flex; align-items: center; gap: 10px; padding: 2px 0; }
+.voice-play {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+.msg.out .voice-play { background: var(--bubble-out-accent); color: var(--bubble-out); }
+.voice-play .icon-pause,
+.voice.playing .voice-play .icon-play { display: none; }
+.voice.playing .voice-play .icon-pause { display: block; }
+.voice-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+/* «Волна»: столбики разной высоты. Прослушанная часть — ярче. */
+.voice-wave {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 24px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.msg.out .voice-wave { color: var(--bubble-out-accent); }
+.voice-wave span {
+  flex-shrink: 0;
+  width: 2px;
+  min-height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.35;
+}
+.voice-wave span.played { opacity: 1; }
+.voice-time { font-size: 12.5px; color: var(--bubble-in-meta); font-variant-numeric: tabular-nums; }
+.msg.out .voice-time { color: var(--bubble-out-meta); }
+
+/* ---------- Видеокружки ---------- */
+.circle {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  cursor: pointer;
+}
+.circle video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #000;
+}
+/* Кольцо прогресса вокруг кружка. Поворот на -90°: отсчёт — от «12 часов». */
+.circle-ring {
+  position: absolute;
+  inset: -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 10px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.circle-ring circle { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.circle.has-progress .circle-ring { opacity: 1; }
+.circle-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: auto;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.circle-play .icon { width: 28px; height: 28px; }
+.circle.playing .circle-play { opacity: 0; }
+.circle-time {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Файлы ---------- */
+.msg-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 2px 0;
+  color: inherit;
+}
+.msg-file:hover { text-decoration: none; }
+.msg-file-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.msg.out .msg-file-icon { background: var(--bubble-out-accent); color: var(--bubble-out); }
+.msg-file-info { display: flex; flex-direction: column; min-width: 0; }
+.msg-file-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-file:hover .msg-file-name { text-decoration: underline; }
+.msg-file-size { font-size: 13px; color: var(--bubble-in-meta); }
+.msg.out .msg-file-size { color: var(--bubble-out-meta); }
+
+/* ---------- Отправка: «отправляющиеся» и неотправленные ---------- */
+.msg.pending .bubble { opacity: 0.85; }
+.upload { display: flex; align-items: center; gap: 12px; min-width: 220px; padding: 2px 0 12px; }
+.upload-cancel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bubble-out-accent);
+  color: var(--bubble-out);
+  cursor: pointer;
+}
+.upload-cancel .icon { width: 20px; height: 20px; stroke-width: 2.4; }
+.upload-ring { position: absolute; inset: 3px; width: 40px; height: 40px; transform: rotate(-90deg); }
+.upload-ring circle { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; transition: stroke-dashoffset 0.2s; }
+.upload-info { display: flex; flex-direction: column; min-width: 0; }
+.upload-name { max-width: 200px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-status { font-size: 13px; color: var(--bubble-out-meta); }
+.msg.failed .bubble { cursor: pointer; }
+.msg.failed .msg-meta { color: var(--danger); }
+
+/* ---------- Кнопка «вниз» ---------- */
+.scroll-down {
+  position: absolute;
+  right: 20px;
+  bottom: 88px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+}
+.scroll-down .unread { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); }
+
+/* ---------- Поле ввода ---------- */
+.composer {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 4px 16px 14px;
+}
+.composer-alert { margin-bottom: 8px; }
+.composer-bar { display: flex; align-items: flex-end; gap: 8px; }
+.composer-box {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 6px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.composer-box .icon-btn { width: 40px; height: 40px; }
+.composer-attach { cursor: pointer; }
+.composer-box textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 200px;
+  padding: 10px 6px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* 16px — иначе iPhone приближает страницу при фокусе */
+  line-height: 20px;
+}
+.round-btn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+.round-btn:hover { color: var(--accent); }
+.round-btn:active { transform: scale(0.94); }
+.round-btn--send { background: var(--accent); color: var(--on-accent); }
+.round-btn--send:hover { background: var(--accent-hover); color: var(--on-accent); }
+/* Как в Telegram: пока нечего отправлять, вместо «Отправить» — кнопки
+   записи. Класс is-empty ставит composer.js; без JS видна «Отправить». */
+.composer.is-empty .composer-bar .round-btn--send,
+.composer:not(.is-empty) [data-record] { display: none; }
+
+/* Выбранные файлы над полем ввода. */
+.composer-tray {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px;
+  overflow-x: auto;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.tray-item {
+  position: relative;
+  flex-shrink: 0;
+  width: 76px;
+  height: 76px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.tray-item img,
+.tray-item video { width: 100%; height: 100%; object-fit: cover; }
+.tray-item--file {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  color: var(--accent);
+}
+.tray-item-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tray-item-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+}
+.tray-item-remove .icon { width: 14px; height: 14px; stroke-width: 2.4; }
+
+/* ---------- Запись ---------- */
+/* Панель записи: корзина, мигающая точка, таймер, живая «волна», «Отправить». */
+.recorder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding-left: 4px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.recorder .icon-btn { color: var(--danger); }
+.rec-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: blink 1s infinite;
+}
+@keyframes blink { 50% { opacity: 0.2; } }
+.rec-time { min-width: 40px; font-variant-numeric: tabular-nums; }
+.rec-wave {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  overflow: hidden;
+  color: var(--accent);
+}
+.rec-wave span { flex-shrink: 0; width: 3px; border-radius: 2px; background: currentColor; transition: height 0.1s; }
+/* Пока идёт запись, поле ввода — поверх затемнения видоискателя. */
+.composer.is-recording { z-index: 6; }
+
+/* Видоискатель кружка: круглое превью с камеры поверх чата. */
+.circle-rec {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding-bottom: 80px;
+  background: rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.circle-rec-view { position: relative; width: min(300px, 70vw); aspect-ratio: 1; }
+.circle-rec-view video {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #000;
+  transform: scaleX(-1); /* как в зеркале — так привычнее видеть себя */
+}
+.circle-rec .circle-ring { opacity: 1; }
+
+/* Файлы перетаскивают в окно чата — показываем, куда их отпустить. */
+.chat.is-dragging::after {
+  content: "Отпустите, чтобы прикрепить";
+  position: absolute;
+  inset: 12px;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* ---------- Телефоны ---------- */
+@media (max-width: 768px) {
+  .chat-back { display: grid; }
+  .chat-head { padding: 6px 4px; }
+  .messages { padding: 8px 10px; }
+  .composer { padding: 4px 8px 8px; }
+  .bubble { max-width: 88%; }
+  .circle { width: 200px; height: 200px; }
+  .scroll-down { right: 12px; bottom: 76px; }
+}

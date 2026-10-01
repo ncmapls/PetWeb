@@ -1,0 +1,97 @@
+{{/*
+  chat.html — кусочки чатов: сообщение и строка в списке чатов.
+  Их используют страница чата и левая панель, а ещё сервер рисует
+  их по отдельности (view.Fragment) и отправляет в открытые вкладки,
+  когда приходит новое сообщение, — поэтому разметка описана один раз.
+*/}}
+
+{{/*
+  "message" — одно сообщение. Принимает view.Message.
+    • out / in — моё или чужое (справа или слева), is-read — собеседник
+      его прочитал (две галочки);
+    • data-id нужен JS, чтобы не вставить сообщение дважды и чтобы
+      знать, откуда догружать историю; data-time — время отправки
+      (Unix), по нему JS расставляет плашки «Сегодня», «12 марта»;
+    • файл сообщения лежит по адресу /files/{id} (server/files.go);
+    • "#t=0.1" в адресе видео просит браузер показать кадр с 0,1 секунды
+      вместо чёрного прямоугольника, пока видео не запущено.
+*/}}
+{{define "message"}}
+<div class="msg {{if .Out}}out{{else}}in{{end}}{{if and .Out .Read}} is-read{{end}}" data-id="{{.ID}}" data-time="{{.CreatedAt.Unix}}">
+{{- if eq .Kind "circle"}}
+  <div class="circle" data-duration="{{.Duration}}">
+    <video src="/files/{{.ID}}#t=0.1" preload="metadata" playsinline></video>
+    <svg class="circle-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48.5"/></svg>
+    <span class="circle-play">{{template "icon-play"}}</span>
+    <span class="circle-time">{{duration .Duration}}</span>
+    {{template "msg-meta" .}}
+  </div>
+{{- else}}
+  <div class="bubble bubble--{{.Kind}}{{if .Text}} has-text{{end}}">
+  {{- if eq .Kind "photo"}}
+    <a class="msg-photo" href="/files/{{.ID}}" target="_blank"><img src="/files/{{.ID}}" alt="Фото" loading="lazy"></a>
+  {{- else if eq .Kind "video"}}
+    <video class="msg-video" src="/files/{{.ID}}#t=0.1" controls preload="metadata" playsinline></video>
+  {{- else if eq .Kind "voice"}}
+    <div class="voice" data-duration="{{.Duration}}">
+      <button class="voice-play" type="button" aria-label="Слушать голосовое">{{template "icon-play"}}{{template "icon-pause"}}</button>
+      <div class="voice-body">
+        <div class="voice-wave">{{range waveform .Waveform}}<span style="height: {{.}}%"></span>{{end}}</div>
+        <span class="voice-time">{{duration .Duration}}</span>
+      </div>
+      <audio src="/files/{{.ID}}" preload="none"></audio>
+    </div>
+  {{- else if eq .Kind "file"}}
+    <a class="msg-file" href="/files/{{.ID}}" download="{{.FileName}}">
+      <span class="msg-file-icon">{{template "icon-file"}}</span>
+      <span class="msg-file-info">
+        <span class="msg-file-name">{{.FileName}}</span>
+        <span class="msg-file-size">{{fileSize .FileSize}}</span>
+      </span>
+    </a>
+  {{- end}}
+  {{- if .Text}}
+    <div class="msg-text">{{linkify .Text}}</div>
+  {{- end}}
+    {{template "msg-meta" .}}
+  </div>
+{{- end}}
+</div>
+{{end}}
+
+{{/* "msg-meta" — время отправки и галочки (галочки — только у своих). */}}
+{{define "msg-meta"}}<span class="msg-meta"><time datetime="{{isoTime .CreatedAt}}">{{clock .CreatedAt}}</time>{{if .Out}}{{template "icon-ticks"}}{{end}}</span>{{end}}
+
+{{/* "messages" — несколько сообщений подряд (для догрузки истории). */}}
+{{define "messages"}}{{range .}}{{template "message" .}}{{end}}{{end}}
+
+{{/*
+  "dialog" — строка списка чатов слева. Принимает view.Dialog.
+  Справа от имени — время последнего сообщения (и галочки, если оно моё),
+  ниже — его начало и счётчик непрочитанных.
+  data-chat и data-peer нужны live.js: по ним он находит строку, чтобы
+  обновить её, когда в чате что-то меняется.
+*/}}
+{{define "dialog"}}
+<a class="chat-item{{if .Active}} active{{end}}" href="/chat/{{.Peer.Nickname}}" data-chat="{{.ChatID}}" data-peer="{{.Peer.ID}}">
+  {{template "avatar" .Peer}}
+  <div class="chat-item-body">
+    <div class="chat-item-line">
+      <span class="chat-item-name">{{.Peer.Nickname}}</span>
+      <span class="chat-item-time{{if .LastRead}} is-read{{end}}">{{if .LastOut}}{{template "icon-ticks"}}{{end}}{{listTime .Last.CreatedAt}}</span>
+    </div>
+    <div class="chat-item-line">
+      <span class="chat-item-sub">
+        {{- with .Last.Label}}<span class="chat-item-kind">{{.}}{{if $.Last.Text}}, {{end}}</span>{{end -}}
+        {{- .Last.Snippet -}}
+      </span>
+      {{- if .Unread}}<span class="unread">{{.Unread}}</span>{{end}}
+    </div>
+  </div>
+</a>
+{{end}}
+
+{{/* "dialogs" — весь список чатов (или подсказка, если чатов ещё нет). */}}
+{{define "dialogs"}}
+{{- range .}}{{template "dialog" .}}{{else}}<p class="sidebar-hint">Здесь появятся ваши переписки.<br>Найдите собеседника через поиск по никнейму.</p>{{end -}}
+{{end}}

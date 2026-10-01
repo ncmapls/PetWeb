@@ -2,7 +2,8 @@
 // SQL-запросы приложения. Остальной код не пишет SQL сам, а вызывает
 // методы Store: так запросы лежат в одном месте и их проще менять.
 //
-// Запросы разложены по файлам: users.go, sessions.go, photos.go.
+// Запросы разложены по файлам: users.go, sessions.go, photos.go,
+// chats.go (чаты и список чатов), messages.go (сообщения).
 package storage
 
 import (
@@ -13,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	_ "modernc.org/sqlite" // драйвер SQLite на чистом Go: не нужен gcc/cgo
 
@@ -79,13 +81,34 @@ type rowScanner interface {
 	Scan(dest ...any) error
 }
 
-// scanUser читает колонки userColumns в model.User (порядок важен!).
+// userFields — куда читать колонки userColumns (порядок важен!).
+// Отдельная функция нужна, чтобы читать пользователя и вместе
+// с другими данными в одной строке (см. список чатов в chats.go).
+func userFields(u *model.User) []any {
+	return []any{&u.ID, &u.Login, &u.Nickname, &u.Avatar, &u.About, &u.BirthDate}
+}
+
+// scanUser читает колонки userColumns в model.User.
 func scanUser(r rowScanner) (*model.User, error) {
 	u := &model.User{}
-	if err := r.Scan(&u.ID, &u.Login, &u.Nickname, &u.Avatar, &u.About, &u.BirthDate); err != nil {
+	if err := r.Scan(userFields(u)...); err != nil {
 		return nil, notFound(err)
 	}
 	return u, nil
+}
+
+// unixTime читает время, которое хранится в базе числом секунд
+// (Unix-время), сразу в time.Time. Он реализует интерфейс sql.Scanner:
+// Scan вызывает его метод Scan со значением из базы.
+type unixTime struct{ t *time.Time }
+
+func (u unixTime) Scan(src any) error {
+	n, ok := src.(int64)
+	if !ok {
+		return fmt.Errorf("ожидали Unix-время, получили %T", src)
+	}
+	*u.t = time.Unix(n, 0)
+	return nil
 }
 
 // notFound заменяет sql.ErrNoRows на ErrNotFound, чтобы остальному

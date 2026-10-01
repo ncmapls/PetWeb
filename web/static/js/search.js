@@ -1,11 +1,13 @@
 // search.js — живой поиск людей по никнейму в левой панели.
 //
+// Пока в поле что-то введено, вместо списка чатов показываются
+// результаты поиска; клик по человеку открывает чат с ним.
 // Запрос уходит на /api/search через 250 мс после последнего нажатия
 // клавиши (debounce), чтобы не слать запрос на каждую букву.
 // Предыдущий незавершённый запрос отменяется через AbortController,
 // поэтому старый ответ не перетрёт свежий.
 // Текст запроса сохраняется в sessionStorage, чтобы после перехода
-// в профиль список результатов не пропадал.
+// на другую страницу поиск не пропадал.
 import { el } from "./dom.js";
 import { session } from "./storage.js";
 
@@ -26,21 +28,20 @@ function avatarNode(user) {
 // Перерисовывает список результатов.
 function renderResults(list, users, query) {
   list.replaceChildren();
-  if (!query) {
-    list.append(el("p", "sidebar-hint", "Введите никнейм, чтобы найти людей"));
-    return;
-  }
   if (users.length === 0) {
     list.append(el("p", "sidebar-hint", "По запросу «" + query + "» никого не нашли"));
     return;
   }
   for (const user of users) {
     const link = el("a", "chat-item");
-    link.href = "/u/" + encodeURIComponent(user.nickname);
-    // Подсвечиваем того, чей профиль сейчас открыт.
-    if (decodeURIComponent(location.pathname).toLowerCase() === "/u/" + user.nickname.toLowerCase()) {
+    link.href = "/chat/" + encodeURIComponent(user.nickname);
+    // Подсвечиваем того, с кем сейчас открыт чат.
+    if (decodeURIComponent(location.pathname).toLowerCase() === "/chat/" + user.nickname.toLowerCase()) {
       link.classList.add("active");
     }
+    // Человек найден — поиск больше не нужен: в открытом чате слева
+    // снова будет список переписок.
+    link.addEventListener("click", () => session.set(KEY, ""));
     const body = el("div", "chat-item-body");
     body.append(
       el("div", "chat-item-name", user.nickname),
@@ -53,20 +54,28 @@ function renderResults(list, users, query) {
 
 export function initSearch() {
   const input = document.getElementById("search");
-  const list = document.getElementById("results");
-  if (!input || !list) return;
+  const results = document.getElementById("results");
+  const dialogs = document.getElementById("dialogs");
+  if (!input || !results) return;
 
   let timer = 0;
   let controller = null;
+
+  // showResults переключает левую панель: результаты поиска или список чатов.
+  const showResults = (on) => {
+    results.hidden = !on;
+    if (dialogs) dialogs.hidden = on;
+  };
 
   async function run() {
     const query = input.value.trim().replace(/^@/, "");
     session.set(KEY, input.value);
     if (controller) controller.abort();
     if (!query) {
-      renderResults(list, [], "");
+      showResults(false);
       return;
     }
+    showResults(true);
     controller = new AbortController();
     try {
       const res = await fetch("/api/search?q=" + encodeURIComponent(query), { signal: controller.signal });
@@ -75,10 +84,10 @@ export function initSearch() {
         return;
       }
       if (!res.ok) throw new Error("HTTP " + res.status);
-      renderResults(list, await res.json(), query);
+      renderResults(results, await res.json(), query);
     } catch (err) {
       if (err.name !== "AbortError") {
-        list.replaceChildren(el("p", "sidebar-hint", "Не удалось выполнить поиск, попробуйте ещё раз"));
+        results.replaceChildren(el("p", "sidebar-hint", "Не удалось выполнить поиск, попробуйте ещё раз"));
       }
     }
   }

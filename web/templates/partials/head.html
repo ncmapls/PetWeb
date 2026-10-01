@@ -10,7 +10,9 @@
 */}}
 {{define "head"}}
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {{/* interactive-widget: на телефоне экранная клавиатура уменьшает
+       страницу, а не наезжает на поле ввода сообщения. */}}
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <title>{{template "title" .}} · PetWeb</title>
   {{template "theme-init"}}
   <link rel="stylesheet" href="/static/css/themes.css">
@@ -19,5 +21,6 @@
   <link rel="stylesheet" href="/static/css/layout.css">
   <link rel="stylesheet" href="/static/css/auth.css">
   <link rel="stylesheet" href="/static/css/profile.css">
+  <link rel="stylesheet" href="/static/css/chat.css">
   <script type="module" src="/static/js/main.js"></script>
 {{end}}

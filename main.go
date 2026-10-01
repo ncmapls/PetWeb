@@ -1,7 +1,7 @@
 // PetWeb — веб-мессенджер. Этот файл — точка входа (запуск: go run .).
 //
 // Здесь только «сборка» приложения из частей: читаем настройки,
-// открываем базу и хранилище картинок, загружаем шаблоны и запускаем
+// открываем базу и хранилища файлов, загружаем шаблоны и запускаем
 // HTTP-сервер. Вся логика живёт в пакетах internal/.
 package main
 
@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ncmapls/PetWeb/internal/attach"
 	"github.com/ncmapls/PetWeb/internal/config"
 	"github.com/ncmapls/PetWeb/internal/media"
 	"github.com/ncmapls/PetWeb/internal/server"
@@ -34,6 +35,7 @@ func main() {
 // останавливает. Код вынесен из main, чтобы все defer (например,
 // закрытие базы) точно выполнились: log.Fatal завершает программу
 // сразу, не вызывая defer.
+
 func run() error {
 	cfg := config.Load()
 
@@ -51,16 +53,26 @@ func run() error {
 		return fmt.Errorf("папка загрузок: %w", err)
 	}
 
+	files, err := attach.New(cfg.FilesDir)
+	if err != nil {
+		return fmt.Errorf("папка файлов из чатов: %w", err)
+	}
+
 	views, err := view.New(web.Templates)
 	if err != nil {
 		return fmt.Errorf("шаблоны: %w", err)
 	}
 
+	app := server.New(store, images, files, views, web.Static)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           server.New(store, images, views, web.Static).Handler(),
+		Handler:           app.Handler(),
 		ReadHeaderTimeout: 10 * time.Second, // не даём «медленным» клиентам держать соединения вечно
 	}
+	// Открытые вкладки держат с сервером «вечные» соединения /events.
+	// Shutdown ждёт, пока все соединения освободятся, поэтому при
+	// остановке просим эти потоки завершиться сразу.
+	srv.RegisterOnShutdown(app.Close)
 
 	// ctx отменится, когда придёт Ctrl+C (SIGINT) или SIGTERM.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

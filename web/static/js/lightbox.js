@@ -1,8 +1,12 @@
 // lightbox.js — просмотр фотографий на весь экран.
 //
-// Клик по фото из галереи (или по аватару в профиле) открывает его
-// поверх страницы. Стрелки ← → листают, Esc или клик по фону закрывают.
+// Клик по фото из галереи, по аватару в профиле или по фото в чате
+// открывает его поверх страницы. Стрелки ← → листают, Esc или клик
+// по фону закрывают.
 import { el } from "./dom.js";
+
+// Какие картинки открываются в просмотрщике.
+const SELECTOR = ".gallery img, .profile-avatar img, .msg-photo img";
 
 // iconButton создаёт круглую кнопку просмотрщика с SVG-иконкой.
 // path — контур иконки в формате SVG (атрибут d).
@@ -19,11 +23,9 @@ function iconButton(className, label, path, onClick) {
 }
 
 export function initLightbox() {
-  const images = [...document.querySelectorAll(".gallery img, .profile-avatar img")];
-  if (images.length === 0) return;
-
   let overlay = null;
   let view = null;
+  let images = [];
   let index = 0;
 
   const show = (i) => {
@@ -41,7 +43,8 @@ export function initLightbox() {
     else if (e.key === "ArrowLeft") show(index - 1);
   };
 
-  const open = (i) => {
+  const open = (list, i) => {
+    images = list;
     overlay = el("div", "lightbox");
     view = el("img");
     view.alt = "";
@@ -58,5 +61,15 @@ export function initLightbox() {
     show(i);
   };
 
-  images.forEach((img, i) => img.addEventListener("click", () => open(i)));
+  // Клики слушаем на всём документе (делегирование): так открываются
+  // и фото, пришедшие в чат уже после загрузки страницы. Список для
+  // листания собирается в момент клика — из всех фото на странице.
+  document.addEventListener("click", (e) => {
+    const img = e.target.closest(SELECTOR);
+    // С Ctrl или Shift — пусть браузер откроет фото в новой вкладке.
+    if (!img || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); // фото в чате обёрнуто в ссылку — не переходим по ней
+    const all = [...document.querySelectorAll(SELECTOR)];
+    open(all, all.indexOf(img));
+  });
 }

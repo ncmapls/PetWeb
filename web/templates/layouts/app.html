@@ -2,12 +2,14 @@
   Каркас "app" — основной интерфейс, смесь Facebook и Telegram:
     • сверху, как в Facebook, — панель с логотипом, переключателем темы
       и меню аккаунта под аватаркой;
-    • слева, как в Telegram, — поиск людей и список результатов;
+    • слева, как в Telegram, — список чатов и поиск людей над ним;
     • справа — содержимое страницы (блок "content").
 
   Блок "bodyclass" страница может переопределить. Главная ставит
   "is-home": на телефоне тогда видна левая панель, а на остальных
   страницах — правая. Вернуться к списку можно по логотипу.
+  Страница чата ставит "is-chat": на телефоне у неё своя шапка
+  с кнопкой «назад», и верхняя панель там не нужна.
 */}}
 {{define "app"}}<!doctype html>
 <html lang="ru">
@@ -47,17 +49,19 @@
 
   <aside class="sidebar">
     <div class="sidebar-top">
-      <h2 class="sidebar-title">Люди</h2>
+      <h2 class="sidebar-title">Чаты</h2>
       <label class="search">
         {{template "icon-search"}}
-        <input id="search" type="search" placeholder="Поиск по никнейму" autocomplete="off" spellcheck="false" aria-label="Поиск по никнейму">
+        <input id="search" type="search" placeholder="Поиск людей по никнейму" autocomplete="off" spellcheck="false" aria-label="Поиск людей по никнейму">
       </label>
     </div>
 
-    {{/* Сюда search.js выводит результаты поиска. */}}
-    <nav class="sidebar-list" id="results" aria-live="polite">
-      <p class="sidebar-hint">Введите никнейм, чтобы найти людей</p>
-    </nav>
+    {{/* Список чатов. live.js обновляет его на лету, когда приходят сообщения. */}}
+    <nav class="sidebar-list" id="dialogs" aria-label="Чаты">{{template "dialogs" .Dialogs}}</nav>
+
+    {{/* Результаты поиска: search.js показывает их вместо списка чатов,
+         пока в поле поиска что-то введено. */}}
+    <nav class="sidebar-list" id="results" aria-live="polite" hidden></nav>
   </aside>
 
   <main class="main">

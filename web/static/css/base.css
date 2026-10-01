@@ -5,6 +5,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Атрибут hidden прячет элемент всегда — даже если CSS задаёт ему display
+   (без этого правила, например, display: flex «перебил» бы hidden). */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -31,6 +35,23 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 8px; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Залитые иконки (отправить, играть, пауза): цвет — заливкой, без контура. */
+.icon-fill { fill: currentColor; stroke: none; }
+
+/* Галочки у своих сообщений: одна — отправлено, две — прочитано
+   (вторая видна внутри элемента с классом is-read). */
+.ticks {
+  width: 16px;
+  height: 11px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ticks .tick-2 { display: none; }
+.is-read .ticks .tick-2 { display: inline; }
 
 /* ---------- Логотип ---------- */
 .logo {

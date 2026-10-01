@@ -36,3 +36,50 @@ CREATE TABLE IF NOT EXISTS photos (
 
 -- Индекс для быстрой выборки фото одного пользователя по порядку.
 CREATE INDEX IF NOT EXISTS photos_user_idx ON photos(user_id, id);
+
+-- ---------- Чаты ----------
+
+-- Чаты. Пока только личные — на двоих. pair — ключ пары участников
+-- "меньший_id:больший_id": UNIQUE не даёт завести второй чат с тем же
+-- человеком, даже если оба одновременно напишут друг другу первыми.
+-- У будущих групповых чатов pair будет NULL (NULL в UNIQUE не мешает).
+CREATE TABLE IF NOT EXISTS chats (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	pair       TEXT UNIQUE,
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Участники чатов. last_read — id последнего прочитанного сообщения:
+-- по нему считаются непрочитанные и ставятся «две галочки».
+CREATE TABLE IF NOT EXISTS chat_members (
+	chat_id   INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+	user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	last_read INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (chat_id, user_id)
+);
+
+-- Индекс для списка чатов пользователя.
+CREATE INDEX IF NOT EXISTS chat_members_user_idx ON chat_members(user_id);
+
+-- Сообщения. kind — вид: text, photo, video, voice, circle, file.
+-- Поля file* заполнены у сообщений с файлом: сам файл хранит пакет
+-- attach, а здесь его имя на диске, исходное имя, тип и размер.
+-- duration и waveform — длительность и «волна» голосовых и кружков.
+-- created_at — Unix-время (секунды): его удобно сравнивать и сортировать.
+CREATE TABLE IF NOT EXISTS messages (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	chat_id    INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+	sender_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	kind       TEXT    NOT NULL,
+	body       TEXT    NOT NULL DEFAULT '',
+	file       TEXT    NOT NULL DEFAULT '',
+	file_name  TEXT    NOT NULL DEFAULT '',
+	file_type  TEXT    NOT NULL DEFAULT '',
+	file_size  INTEGER NOT NULL DEFAULT 0,
+	duration   INTEGER NOT NULL DEFAULT 0,
+	waveform   TEXT    NOT NULL DEFAULT '',
+	created_at INTEGER NOT NULL
+);
+
+-- Индекс для истории чата: сообщения одного чата по порядку.
+CREATE INDEX IF NOT EXISTS messages_chat_idx ON messages(chat_id, id);

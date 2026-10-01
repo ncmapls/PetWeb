@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ncmapls/PetWeb/internal/attach"
 	"github.com/ncmapls/PetWeb/internal/media"
 	"github.com/ncmapls/PetWeb/internal/storage"
 	"github.com/ncmapls/PetWeb/internal/view"
@@ -23,9 +24,9 @@ import (
 var pngPixel = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89" +
 	"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
 
-// newTestServer поднимает настоящий HTTP-сервер со всеми частями
-// приложения: база и картинки — во временной папке теста.
-func newTestServer(t *testing.T) *httptest.Server {
+// newTestApp собирает приложение со всеми частями: база и файлы —
+// во временной папке теста.
+func newTestApp(t *testing.T) *Server {
 	t.Helper()
 	dir := t.TempDir()
 	store, err := storage.Open(filepath.Join(dir, "test.db"))
@@ -40,10 +41,22 @@ func newTestServer(t *testing.T) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(New(store, images, views, web.Static).Handler())
+	files, err := attach.New(filepath.Join(dir, "files"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	return New(store, images, files, views, web.Static)
+}
+
+// newTestServer поднимает настоящий HTTP-сервер с приложением.
+func newTestServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	app := newTestApp(t)
+	ts := httptest.NewServer(app.Handler())
 	t.Cleanup(func() {
+		app.Close() // завершаем потоки /events, иначе ts.Close будет их ждать
 		ts.Close()
-		store.Close()
 	})
 	return ts
 }

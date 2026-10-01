@@ -1,6 +1,6 @@
 /*
   layout.css — каркас интерфейса после входа (templates/layouts/app.html):
-  верхняя панель как в Facebook, список людей слева как в Telegram
+  верхняя панель как в Facebook, список чатов слева как в Telegram
   и область содержимого справа.
 */
 
@@ -95,6 +95,38 @@
 .chat-item.active { background: var(--accent-soft); }
 .chat-item.active .chat-item-name { color: var(--accent); }
 
+/* Строка чата: в первой линии имя и время, во второй — начало
+   последнего сообщения и счётчик непрочитанных. */
+.chat-item-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.chat-item-line .chat-item-name,
+.chat-item-line .chat-item-sub { flex: 1; min-width: 0; }
+.chat-item-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.chat-item-time .ticks { color: var(--accent); }
+/* «Фото», «Голосовое сообщение» — выделены цветом, как в Telegram. */
+.chat-item-kind { color: var(--accent); }
+
+/* Счётчик непрочитанных — «таблетка» с числом. */
+.unread {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
 /* ---------- Правая часть ---------- */
 .main {
   display: flex;
@@ -114,17 +146,22 @@
   background-image: radial-gradient(var(--dots) 1.5px, transparent 1.7px);
   background-size: 22px 22px;
 }
+/* inline-block — подпись одна цельная «плашка», даже если текст в несколько
+   строк. У обычного строчного элемента (inline) фон и скругление рисуются
+   отдельно для каждой строки, и плашка «рвётся» на куски. */
 .empty-badge {
+  display: inline-block;
   padding: 6px 14px;
   border-radius: 16px;
   background: var(--badge-bg);
   color: #fff;
   font-size: 14px;
+  line-height: 1.45;
   text-align: center;
 }
 
 /* ---------- Телефоны ----------
-   Как в Telegram, виден один экран: на главной — список людей,
+   Как в Telegram, виден один экран: на главной — список чатов,
    на остальных страницах — содержимое. Вернуться к списку — по логотипу. */
 @media (max-width: 768px) {
   .app-body { grid-template-columns: 1fr; }
@@ -134,4 +171,7 @@
   .topbar { padding: 0 12px; }
   .wordmark { font-size: 21px; }
   .scroll { padding: 0 0 16px; }
+  /* В чате своя шапка с кнопкой «назад» — верхняя панель там не нужна. */
+  .app-body.is-chat { grid-template-rows: 1fr; }
+  .app-body.is-chat .topbar { display: none; }
 }

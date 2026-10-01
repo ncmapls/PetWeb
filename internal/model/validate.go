@@ -1,14 +1,16 @@
 package model
 
-// validate.go — правила проверки логина, пароля и полей профиля.
-// Они собраны здесь, а не в обработчиках HTTP, чтобы их можно было
-// легко протестировать и переиспользовать.
+// validate.go — правила проверки логина, пароля, полей профиля
+// и сообщений. Они собраны здесь, а не в обработчиках HTTP, чтобы
+// их можно было легко протестировать и переиспользовать.
 
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -17,6 +19,11 @@ const (
 	MinPasswordLen = 6
 	MaxPasswordLen = 72  // bcrypt учитывает только первые 72 байта пароля
 	MaxAboutLen    = 500 // символов в поле «О себе»
+
+	MaxMessageLen  = 4096 // символов в сообщении — как в Telegram
+	MaxFileNameLen = 200  // символов в имени присланного файла
+	MaxDuration    = 3600 // секунд в голосовом или кружке
+	MaxWaveformLen = 100  // столбиков в «волне» голосового
 )
 
 var (
@@ -61,7 +68,7 @@ type ProfileInput struct {
 func (p ProfileInput) Normalize() ProfileInput {
 	return ProfileInput{
 		Nickname:  strings.TrimPrefix(strings.TrimSpace(p.Nickname), "@"),
-		About:     strings.TrimSpace(strings.ReplaceAll(p.About, "\r\n", "\n")),
+		About:     NormalizeText(p.About),
 		BirthDate: strings.TrimSpace(p.BirthDate),
 	}
 }
@@ -86,4 +93,66 @@ func (p ProfileInput) Validate(now time.Time) error {
 		}
 	}
 	return nil
+}
+
+// ---------- Сообщения ----------
+
+// ValidateText проверяет длину текста сообщения (уже после NormalizeText).
+func ValidateText(text string) error {
+	if utf8.RuneCountInString(text) > MaxMessageLen {
+		return ValidationError(fmt.Sprintf("Сообщение слишком длинное: максимум %d символов", MaxMessageLen))
+	}
+	return nil
+}
+
+// CleanFileName делает безопасным имя файла, которое прислал браузер:
+// оставляет только имя без папок (некоторые браузеры присылают полный путь
+// с "\"), выбрасывает управляющие символы (переносы строк и т.п.) и
+// обрезает слишком длинное. Имя нужно только чтобы показать его в чате
+// и подставить при скачивании — на диске файл всё равно хранится
+// под случайным именем.
+func CleanFileName(name string) string {
+	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
+		name = name[i+1:]
+	}
+	name = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1 // -1 означает «выбросить символ»
+		}
+		return r
+	}, strings.ToValidUTF8(name, ""))
+	name = strings.TrimSpace(name)
+	if runes := []rune(name); len(runes) > MaxFileNameLen {
+		name = string(runes[:MaxFileNameLen])
+	}
+	if name == "" || name == "." || name == ".." {
+		return "file"
+	}
+	return name
+}
+
+// ParseDuration читает длительность записи в секундах. Её присылает
+// браузер: он знает, сколько длилась запись. Некорректное значение
+// превращается в 0 — это не повод отклонять само сообщение.
+func ParseDuration(s string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 0 || n > MaxDuration {
+		return 0
+	}
+	return n
+}
+
+// CleanWaveform пропускает только корректную «волну» голосового:
+// до MaxWaveformLen цифр, каждая — высота столбика от 0 до 9.
+// Всё остальное заменяется пустой строкой: голосовое покажется без волны.
+func CleanWaveform(s string) string {
+	if len(s) > MaxWaveformLen {
+		return ""
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return ""
+		}
+	}
+	return s
 }
