@@ -1,7 +1,7 @@
 // Package server — HTTP-слой PetWeb: маршруты, обработчики страниц,
 // middleware и cookie. Сам он ничего не хранит: данные берёт из
-// storage (база), media (картинки профилей) и attach (файлы из чатов),
-// а HTML рисует через view.
+// storage (база), media (картинки профилей и стикеры), attach (файлы
+// из чатов) и giphy (поиск GIF), а HTML рисует через view.
 //
 // Файлы пакета:
 //   - routes.go     — список всех адресов сайта;
@@ -9,6 +9,7 @@
 //   - cookies.go    — cookie сессии и flash-сообщений;
 //   - auth.go, profile.go, photos.go, search.go — обработчики страниц;
 //   - chats.go, messages.go, files.go — чаты, отправка сообщений, файлы;
+//   - stickers.go   — стикеры и GIF: панель в поле ввода, свои стикеры;
 //   - events.go     — «живые» обновления: поток событий для вкладок.
 package server
 
@@ -20,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/ncmapls/PetWeb/internal/attach"
+	"github.com/ncmapls/PetWeb/internal/giphy"
 	"github.com/ncmapls/PetWeb/internal/hub"
 	"github.com/ncmapls/PetWeb/internal/media"
 	"github.com/ncmapls/PetWeb/internal/model"
@@ -34,14 +36,15 @@ type Server struct {
 	store  *storage.Store // база данных
 	images *media.Store   // картинки профилей
 	files  *attach.Store  // файлы из чатов
+	gifs   *giphy.Client  // поиск GIF через GIPHY
 	views  *view.Renderer // HTML-шаблоны
 	static fs.FS          // CSS и JS
 	hub    *hub.Hub       // рассылка событий открытым вкладкам
 }
 
 // New создаёт сервер из готовых частей (их собирает main.go в корне проекта).
-func New(store *storage.Store, images *media.Store, files *attach.Store, views *view.Renderer, static fs.FS) *Server {
-	return &Server{store: store, images: images, files: files, views: views, static: static, hub: hub.New()}
+func New(store *storage.Store, images *media.Store, files *attach.Store, gifs *giphy.Client, views *view.Renderer, static fs.FS) *Server {
+	return &Server{store: store, images: images, files: files, gifs: gifs, views: views, static: static, hub: hub.New()}
 }
 
 // Close просит завершиться все открытые потоки событий (/events).

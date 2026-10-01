@@ -13,6 +13,7 @@ func TestClassifyFile(t *testing.T) {
 		ok                        bool
 	}{
 		{"картинка", "", "image/png", KindPhoto, "image/png", true},
+		{"гифка", "", "image/gif", KindGIF, "image/gif", true},
 		{"видео", "", "video/mp4", KindVideo, "video/mp4", true},
 		{"документ", "", "application/pdf", KindFile, "application/octet-stream", true},
 		{"HTML только скачивается", "", "text/html", KindFile, "application/octet-stream", true},
@@ -107,6 +108,38 @@ func TestParseDurationAndWaveform(t *testing.T) {
 	for in, want := range waves {
 		if got := CleanWaveform(in); got != want {
 			t.Errorf("CleanWaveform(%q) = %q, ожидали %q", in, got, want)
+		}
+	}
+}
+
+func TestStickerRefs(t *testing.T) {
+	builtin := map[string]bool{
+		"cat/hello": true,
+		"cat/nope":  false, // такой картинки в наборе нет
+		"dog/hello": false, // такого набора нет
+		"hello":     false,
+		"u/abc.png": false, // это свой стикер, а не встроенный
+	}
+	for ref, want := range builtin {
+		if got := IsBuiltinSticker(ref); got != want {
+			t.Errorf("IsBuiltinSticker(%q) = %v, ожидали %v", ref, got, want)
+		}
+	}
+
+	if file, ok := UserStickerFile("u/abc.png"); !ok || file != "abc.png" {
+		t.Errorf("UserStickerFile: %q, %v", file, ok)
+	}
+	for _, bad := range []string{"cat/hello", "u/", "u/../secret", `u/a\b`} {
+		if _, ok := UserStickerFile(bad); ok {
+			t.Errorf("UserStickerFile(%q) должен отказать", bad)
+		}
+	}
+	if ref := (Sticker{File: "abc.png"}).Ref(); ref != "u/abc.png" {
+		t.Errorf("Ref = %q", ref)
+	}
+	for _, kind := range []string{KindGIF, KindSticker} {
+		if (&Message{Kind: kind}).Label() == "" {
+			t.Errorf("у вида %q нет подписи для списка чатов", kind)
 		}
 	}
 }

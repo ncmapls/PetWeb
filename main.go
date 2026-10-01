@@ -18,6 +18,7 @@ import (
 
 	"github.com/ncmapls/PetWeb/internal/attach"
 	"github.com/ncmapls/PetWeb/internal/config"
+	"github.com/ncmapls/PetWeb/internal/giphy"
 	"github.com/ncmapls/PetWeb/internal/media"
 	"github.com/ncmapls/PetWeb/internal/server"
 	"github.com/ncmapls/PetWeb/internal/storage"
@@ -58,12 +59,20 @@ func run() error {
 		return fmt.Errorf("папка файлов из чатов: %w", err)
 	}
 
+	gifs, err := giphy.New(cfg.GiphyKey, cfg.GiphyURL)
+	if err != nil {
+		return fmt.Errorf("GIPHY: %w", err)
+	}
+	if !gifs.Enabled() {
+		log.Println("поиск GIF выключен: чтобы включить, задайте ключ GIPHY_API_KEY (см. README)")
+	}
+
 	views, err := view.New(web.Templates)
 	if err != nil {
 		return fmt.Errorf("шаблоны: %w", err)
 	}
 
-	app := server.New(store, images, files, views, web.Static)
+	app := server.New(store, images, files, gifs, views, web.Static)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           app.Handler(),

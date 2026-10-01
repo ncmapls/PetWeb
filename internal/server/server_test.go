@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/ncmapls/PetWeb/internal/attach"
+	"github.com/ncmapls/PetWeb/internal/giphy"
 	"github.com/ncmapls/PetWeb/internal/media"
 	"github.com/ncmapls/PetWeb/internal/storage"
 	"github.com/ncmapls/PetWeb/internal/view"
@@ -25,8 +26,19 @@ var pngPixel = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x
 	"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
 
 // newTestApp собирает приложение со всеми частями: база и файлы —
-// во временной папке теста.
+// во временной папке теста. Поиск GIF выключен (нет ключа).
 func newTestApp(t *testing.T) *Server {
+	t.Helper()
+	gifs, err := giphy.New("", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return newTestAppWith(t, gifs)
+}
+
+// newTestAppWith — то же, но с заданным клиентом GIPHY (например,
+// направленным на поддельный сервер).
+func newTestAppWith(t *testing.T, gifs *giphy.Client) *Server {
 	t.Helper()
 	dir := t.TempDir()
 	store, err := storage.Open(filepath.Join(dir, "test.db"))
@@ -46,7 +58,7 @@ func newTestApp(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	return New(store, images, files, views, web.Static)
+	return New(store, images, files, gifs, views, web.Static)
 }
 
 // newTestServer поднимает настоящий HTTP-сервер с приложением.

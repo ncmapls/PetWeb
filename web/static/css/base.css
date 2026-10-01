@@ -158,5 +158,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 8px; }
   color: var(--danger);
   font-size: 14px;
 }
+/* Та же плашка, но с хорошей новостью («Стикер добавлен»). */
+.alert--ok { background: var(--accent-soft); color: var(--accent); }
 .hint { margin: -8px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
 .muted { color: var(--muted); margin: 8px 0; }

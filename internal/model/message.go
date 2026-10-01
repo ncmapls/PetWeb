@@ -7,12 +7,14 @@ import "time"
 
 // Виды сообщений. От вида зависит, как сообщение выглядит в чате.
 const (
-	KindText   = "text"   // обычный текст
-	KindPhoto  = "photo"  // картинка — показывается прямо в чате
-	KindVideo  = "video"  // видеофайл — со встроенным плеером
-	KindVoice  = "voice"  // голосовое, записанное в браузере
-	KindCircle = "circle" // видеокружок, записанный с камеры
-	KindFile   = "file"   // любой другой файл — его скачивают
+	KindText    = "text"    // обычный текст
+	KindPhoto   = "photo"   // картинка — показывается прямо в чате
+	KindVideo   = "video"   // видеофайл — со встроенным плеером
+	KindGIF     = "gif"     // гифка: .gif или беззвучное видео из GIPHY, крутится по кругу
+	KindVoice   = "voice"   // голосовое, записанное в браузере
+	KindCircle  = "circle"  // видеокружок, записанный с камеры
+	KindSticker = "sticker" // стикер — картинка без пузыря (см. sticker.go)
+	KindFile    = "file"    // любой другой файл — его скачивают
 )
 
 // Message — одно сообщение в чате.
@@ -29,6 +31,7 @@ type Message struct {
 	FileSize  int64  // размер в байтах
 	Duration  int    // длительность голосового или кружка, секунды
 	Waveform  string // громкость голосового: по цифре 0–9 на столбик
+	Sticker   string // стикер: "набор/имя" или "u/<файл>" (см. sticker.go)
 	CreatedAt time.Time
 }
 
@@ -40,6 +43,10 @@ func (m *Message) Label() string {
 		return "Фото"
 	case KindVideo:
 		return "Видео"
+	case KindGIF:
+		return "GIF"
+	case KindSticker:
+		return "Стикер"
 	case KindVoice:
 		return "Голосовое сообщение"
 	case KindCircle:
@@ -81,7 +88,7 @@ func (d *Dialog) LastRead() bool { return d.Last.ID <= d.PeerRead }
 var mediaKinds = map[string]string{
 	"image/jpeg":      KindPhoto,
 	"image/png":       KindPhoto,
-	"image/gif":       KindPhoto,
+	"image/gif":       KindGIF, // гифка крутится сама, как в Telegram
 	"image/webp":      KindPhoto,
 	"image/avif":      KindPhoto,
 	"video/mp4":       KindVideo,

@@ -58,6 +58,8 @@
           <input type="file" name="file" multiple hidden>
         </label>
         <textarea name="text" rows="1" maxlength="4096" placeholder="Сообщение" aria-label="Сообщение"></textarea>
+        {{/* Смайлик открывает панель «Эмодзи / Стикеры / GIF» (picker.js). Без JS она не работает — кнопка скрыта. */}}
+        <button class="icon-btn composer-emoji" type="button" title="Эмодзи, стикеры и GIF" aria-label="Эмодзи, стикеры и GIF" aria-expanded="false" hidden>{{template "icon-smile"}}</button>
       </div>
       {{/* Кнопки записи скрыты, пока JS не проверит, что браузер умеет записывать. */}}
       <button class="round-btn" type="button" data-record="circle" title="Записать видеосообщение" hidden>{{template "icon-video-note"}}</button>
@@ -72,6 +74,19 @@
       <span class="rec-time">0:00</span>
       <span class="rec-wave" aria-hidden="true"></span>
       <button class="round-btn round-btn--send" type="button" data-rec="send" aria-label="Отправить запись">{{template "icon-send"}}</button>
+    </div>
+
+    {{/* Панель «Эмодзи / Стикеры / GIF», как в Telegram: открывается над полем
+         ввода. Здесь только каркас — содержимое вкладок рисует picker.js. */}}
+    <div class="picker" hidden>
+      <div class="picker-pane" data-pane="emoji"></div>
+      <div class="picker-pane" data-pane="stickers" hidden></div>
+      <div class="picker-pane" data-pane="gifs" hidden></div>
+      <nav class="picker-tabs" aria-label="Что отправить">
+        <button type="button" data-tab="emoji" class="active">Эмодзи</button>
+        <button type="button" data-tab="stickers">Стикеры</button>
+        <button type="button" data-tab="gifs">GIF</button>
+      </nav>
     </div>
   </form>
 
@@ -89,6 +104,8 @@
     <span data-icon="file">{{template "icon-file"}}</span>
     <span data-icon="clock">{{template "icon-clock"}}</span>
     <span data-icon="alert">{{template "icon-alert"}}</span>
+    <span data-icon="plus">{{template "icon-plus"}}</span>
+    <span data-icon="search">{{template "icon-search"}}</span>
   </template>
 </section>
 {{end}}

@@ -35,6 +35,20 @@ func migrate(db *sql.DB, path string) error {
 		}
 		log.Println("база обновлена: никнеймы стали тегами")
 	}
+
+	// Стикеры в сообщениях: у таблицы messages появилась колонка sticker.
+	// ADD COLUMN не трогает уже записанные строки, поэтому резервная
+	// копия здесь не нужна.
+	msgCols, err := tableColumns(db, "messages")
+	if err != nil {
+		return err
+	}
+	if len(msgCols) > 0 && !msgCols["sticker"] {
+		if _, err := db.Exec(`ALTER TABLE messages ADD COLUMN sticker TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("стикеры в сообщениях: %w", err)
+		}
+		log.Println("база обновлена: в сообщениях можно хранить стикеры")
+	}
 	return nil
 }
 

@@ -1,15 +1,17 @@
 package server
 
 // messages.go — отправка сообщений: текст, фото, видео, файлы,
-// голосовые и видеокружки.
+// голосовые и видеокружки, стикеры и GIF (последние два — в stickers.go).
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log"
 	"mime/multipart"
 	"net/http"
+	"strconv"
 
 	"github.com/ncmapls/PetWeb/internal/attach"
 	"github.com/ncmapls/PetWeb/internal/model"
@@ -76,16 +78,34 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, me *model.U
 		return
 	}
 
-	msgs, err := form.messages(me.ID)
+	msgs, fresh, err := s.buildMessages(r.Context(), me, form)
 	if err != nil {
-		form.removeFiles(s.files)
-		fail(http.StatusUnprocessableEntity, err.Error())
+		var bad model.ValidationError
+		switch {
+		case errors.As(err, &bad):
+			fail(http.StatusUnprocessableEntity, bad.Error())
+		case errors.Is(err, errGiphy):
+			log.Printf("GIF: %v", err)
+			fail(http.StatusBadGateway, "Не удалось скачать GIF с GIPHY, попробуйте ещё раз")
+		default:
+			s.serverError(w, err)
+		}
 		return
+	}
+	// removeFresh удаляет файлы, сохранённые этим запросом, у сообщений,
+	// которые так и не попали в базу. Файл уже отправленной гифки общий
+	// с другими сообщениями — его трогать нельзя, поэтому только fresh.
+	removeFresh := func(list []*model.Message) {
+		for _, m := range list {
+			if fresh[m.File] {
+				s.files.Remove(m.File)
+			}
+		}
 	}
 
 	chatID, err := s.store.EnsureChat(me.ID, peer.ID)
 	if err != nil {
-		form.removeFiles(s.files)
+		removeFresh(msgs)
 		s.serverError(w, err)
 		return
 	}
@@ -94,9 +114,7 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, me *model.U
 	for i, m := range msgs {
 		m.ChatID = chatID
 		if err := s.store.AddMessage(m); err != nil {
-			for _, rest := range msgs[i:] { // файлы несохранённых сообщений не нужны
-				s.files.Remove(rest.File)
-			}
+			removeFresh(msgs[i:])
 			s.serverError(w, err)
 			return
 		}
@@ -117,10 +135,45 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, me *model.U
 // messageForm — разобранная форма отправки сообщения.
 type messageForm struct {
 	text     string
-	kind     string // "" или вид записи: model.KindVoice / model.KindCircle
+	kind     string // "" или особый вид: voice, circle, sticker, gif
 	duration int    // длительность записи в секундах
 	waveform string // «волна» голосового
+	sticker  string // какой стикер отправить: "cat/hello" или "u/<файл>"
+	giphy    string // id гифки на GIPHY, которую нужно скачать и отправить
+	gifFrom  int64  // id сообщения с гифкой, которую отправить ещё раз
 	files    []upload
+}
+
+// buildMessages превращает форму в сообщения: стикер, гифку или
+// обычные (текст, файлы, записи — см. messageForm.messages).
+// fresh — файлы, которые сохранил этот запрос: их удалят, если
+// сообщение не попадёт в базу. При ошибке такие файлы уже удалены.
+func (s *Server) buildMessages(ctx context.Context, me *model.User, form *messageForm) (msgs []*model.Message, fresh map[string]bool, err error) {
+	fresh = make(map[string]bool)
+	switch form.kind {
+	case model.KindSticker, model.KindGIF:
+		form.removeFiles(s.files) // файлы с компьютера этим видам не нужны
+		var m *model.Message
+		if form.kind == model.KindSticker {
+			m, err = s.stickerMessage(me, form.sticker)
+		} else {
+			m, err = s.gifMessage(ctx, me, form, fresh)
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		return []*model.Message{m}, fresh, nil
+	default:
+		msgs, err = form.messages(me.ID)
+		if err != nil {
+			form.removeFiles(s.files)
+			return nil, nil, err
+		}
+		for _, up := range form.files {
+			fresh[up.Name] = true
+		}
+		return msgs, fresh, nil
+	}
 }
 
 // upload — файл, уже сохранённый в хранилище, и его исходное имя.
@@ -194,6 +247,12 @@ func (f *messageForm) addField(part *multipart.Part) error {
 		f.duration = model.ParseDuration(string(value))
 	case "waveform":
 		f.waveform = model.CleanWaveform(string(value))
+	case "sticker":
+		f.sticker = string(value)
+	case "giphy":
+		f.giphy = string(value)
+	case "gif_from":
+		f.gifFrom, _ = strconv.ParseInt(string(value), 10, 64) // не число — 0, «ничего»
 	}
 	return nil
 }

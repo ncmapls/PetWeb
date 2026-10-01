@@ -1,6 +1,7 @@
 package view
 
 import (
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -182,6 +183,95 @@ func TestChatFormatters(t *testing.T) {
 	for tm, want := range times {
 		if got := listTime(tm, now); got != want {
 			t.Errorf("listTime(%s) = %q, ожидали %q", tm, got, want)
+		}
+	}
+}
+
+// TestBuiltinStickersExist проверяет, что у каждого стикера из каталога
+// (model.BuiltinPacks) есть картинка: опечатка в имени сломала бы стикер.
+func TestBuiltinStickersExist(t *testing.T) {
+	for _, pack := range model.BuiltinPacks {
+		for _, name := range pack.Stickers {
+			path := "stickers/" + pack.ID + "/" + name + ".svg"
+			if _, err := fs.Stat(web.Static, path); err != nil {
+				t.Errorf("нет картинки стикера %s: %v", path, err)
+			}
+		}
+	}
+}
+
+func TestStickerURL(t *testing.T) {
+	cases := map[string]string{
+		"cat/hello": "/static/stickers/cat/hello.svg",
+		"u/abc.png": "/uploads/abc.png",
+		"cat/nope":  "",
+		"../../x":   "",
+	}
+	for ref, want := range cases {
+		if got := StickerURL(ref); got != want {
+			t.Errorf("StickerURL(%q) = %q, ожидали %q", ref, got, want)
+		}
+	}
+}
+
+func TestEmojiCount(t *testing.T) {
+	cases := map[string]int{
+		"😀":        1,
+		"😀😂":       2,
+		"😀 😂 🎉":    3,
+		"😀😀😀😀":     0, // больше трёх — обычным текстом
+		"❤️":       1, // сердце + «показать цветным»
+		"👍🏽":       1, // жест + оттенок кожи
+		"👨‍👩‍👧":    1, // семья: три эмодзи, склеенные ZWJ
+		"🇷🇺🇺🇸":     2, // два флага
+		"Привет 😀": 0,
+		"→":        0, // текстовая стрелка — не эмодзи
+		"":         0,
+		"123":      0,
+	}
+	for text, want := range cases {
+		if got := emojiCount(text); got != want {
+			t.Errorf("emojiCount(%q) = %d, ожидали %d", text, got, want)
+		}
+	}
+}
+
+// TestStickerAndGifFragments проверяет разметку стикеров, GIF и крупных эмодзи.
+func TestStickerAndGifFragments(t *testing.T) {
+	r, err := New(web.Templates)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	cases := []struct {
+		msg        *model.Message
+		want, deny []string
+	}{
+		{&model.Message{ID: 1, SenderID: 2, Kind: model.KindSticker, Sticker: "cat/love", CreatedAt: now},
+			[]string{`class="sticker"`, `src="/static/stickers/cat/love.svg"`}, []string{"data-sticker", "bubble"}},
+		{&model.Message{ID: 2, SenderID: 2, Kind: model.KindSticker, Sticker: "u/abc.png", CreatedAt: now},
+			[]string{`data-sticker="u/abc.png"`, `src="/uploads/abc.png"`}, nil},
+		{&model.Message{ID: 3, SenderID: 2, Kind: model.KindGIF, FileType: "video/mp4", CreatedAt: now},
+			[]string{`class="msg-gif"`, `<video src="/files/3" autoplay loop muted playsinline>`, "gif-badge"}, []string{"<img"}},
+		{&model.Message{ID: 4, SenderID: 2, Kind: model.KindGIF, FileType: "image/gif", CreatedAt: now},
+			[]string{`<img src="/files/4" alt="GIF"`}, []string{"<video"}},
+		{&model.Message{ID: 5, SenderID: 2, Kind: model.KindText, Text: "😀🎉", CreatedAt: now},
+			[]string{`class="big-emoji big-emoji--2"`}, []string{"bubble"}},
+	}
+	for _, tt := range cases {
+		html, err := r.Fragment("message", NewMessage(tt.msg, 1, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range tt.want {
+			if !strings.Contains(html, s) {
+				t.Errorf("сообщение %d: нет %q в\n%s", tt.msg.ID, s, html)
+			}
+		}
+		for _, s := range tt.deny {
+			if strings.Contains(html, s) {
+				t.Errorf("сообщение %d: лишнее %q в\n%s", tt.msg.ID, s, html)
+			}
 		}
 	}
 }

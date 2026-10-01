@@ -18,7 +18,8 @@ import { appendPending, insertMessages } from "./feed.js";
 let errorTimer = 0;
 
 // showError показывает ошибку над полем ввода на несколько секунд.
-export function showError(chat, text) {
+// { ok: true } — это не ошибка, а хорошая новость (зелёная плашка).
+export function showError(chat, text, { ok = false } = {}) {
   const form = chat.root.querySelector("#composer");
   let alert = form.querySelector(".composer-alert");
   if (!alert) {
@@ -26,6 +27,7 @@ export function showError(chat, text) {
     alert.setAttribute("role", "alert");
     form.prepend(alert);
   }
+  alert.classList.toggle("alert--ok", ok);
   alert.textContent = text;
   clearTimeout(errorTimer);
   errorTimer = setTimeout(() => alert.remove(), 6000);
@@ -60,6 +62,19 @@ function fileLabel(message) {
   return message.file.name;
 }
 
+// previewMedia — картинка или видео для «отправляющегося» стикера и гифки.
+function previewMedia(url, video) {
+  const media = el(video ? "video" : "img");
+  media.src = url;
+  if (video) {
+    media.muted = true;
+    media.loop = true;
+    media.autoplay = true;
+    media.playsInline = true;
+  }
+  return media;
+}
+
 // pendingMessage рисует «отправляющееся» сообщение и возвращает
 // его элемент и функции для обновления.
 function pendingMessage(message) {
@@ -68,9 +83,23 @@ function pendingMessage(message) {
   const bubble = el("div", "bubble");
   const meta = el("span", "msg-meta");
   meta.append(icon("clock"));
-  node.append(bubble);
 
   const pending = { node, meta, cancelled: false, abort: null, setProgress() {}, setStatus() {} };
+  // Стикер — без пузыря, сразу картинкой (её адрес знает панель).
+  if (message.kind === "sticker") {
+    const box = el("div", "sticker");
+    box.append(previewMedia(message.preview), meta);
+    node.append(box);
+    return pending;
+  }
+  node.append(bubble);
+  // Гифка — её превью, пока сервер скачивает или копирует файл.
+  if (message.kind === "gif") {
+    bubble.classList.add("bubble--gif");
+    const box = el("div", "msg-gif");
+    box.append(previewMedia(message.preview, message.previewVideo), el("span", "gif-badge", "GIF"));
+    bubble.append(box);
+  }
   if (message.file) {
     const ring = progressRing();
     const cancel = el("button", "upload-cancel");
@@ -108,12 +137,16 @@ function formData(message) {
   if (message.kind) data.append("kind", message.kind);
   if (message.duration) data.append("duration", String(message.duration));
   if (message.waveform) data.append("waveform", message.waveform);
+  if (message.sticker) data.append("sticker", message.sticker);
+  if (message.giphy) data.append("giphy", message.giphy);
+  if (message.gifFrom) data.append("gif_from", String(message.gifFrom));
   if (message.file) data.append("file", message.file, message.file.name);
   return data;
 }
 
 // createSender возвращает функцию send(message), которая ставит
-// сообщение в очередь. message: { text, file, kind, duration, waveform }.
+// сообщение в очередь. message: { text, file, kind, duration, waveform,
+// sticker, giphy, gifFrom, preview } — лишние поля просто не заполняются.
 // Очередь — цепочка промисов: следующее сообщение начинает отправляться,
 // только когда закончилось предыдущее.
 function createSender(chat) {

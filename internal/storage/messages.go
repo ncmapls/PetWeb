@@ -14,12 +14,12 @@ import (
 // messageColumns — колонки сообщения. Таблица messages везде
 // используется под псевдонимом "m".
 const messageColumns = "m.id, m.chat_id, m.sender_id, m.kind, m.body, m.file, m.file_name," +
-	" m.file_type, m.file_size, m.duration, m.waveform, m.created_at"
+	" m.file_type, m.file_size, m.duration, m.waveform, m.sticker, m.created_at"
 
 // messageFields — куда читать колонки messageColumns (порядок важен!).
 func messageFields(m *model.Message) []any {
 	return []any{&m.ID, &m.ChatID, &m.SenderID, &m.Kind, &m.Text, &m.File, &m.FileName,
-		&m.FileType, &m.FileSize, &m.Duration, &m.Waveform, unixTime{&m.CreatedAt}}
+		&m.FileType, &m.FileSize, &m.Duration, &m.Waveform, &m.Sticker, unixTime{&m.CreatedAt}}
 }
 
 // AddMessage сохраняет сообщение и заполняет его ID и CreatedAt.
@@ -28,10 +28,10 @@ func (s *Store) AddMessage(m *model.Message) error {
 	m.CreatedAt = time.Unix(time.Now().Unix(), 0)
 	res, err := s.db.Exec(`
 		INSERT INTO messages (chat_id, sender_id, kind, body, file, file_name,
-			file_type, file_size, duration, waveform, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			file_type, file_size, duration, waveform, sticker, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.ChatID, m.SenderID, m.Kind, m.Text, m.File, m.FileName,
-		m.FileType, m.FileSize, m.Duration, m.Waveform, m.CreatedAt.Unix(),
+		m.FileType, m.FileSize, m.Duration, m.Waveform, m.Sticker, m.CreatedAt.Unix(),
 	)
 	if err != nil {
 		return err
@@ -114,4 +114,39 @@ func (s *Store) queryMessages(query string, args ...any) ([]*model.Message, erro
 		msgs = append(msgs, m)
 	}
 	return msgs, rows.Err()
+}
+
+// ---------- GIF ----------
+
+// RecentGifs возвращает гифки, которые пользователь недавно отправлял, —
+// для вкладки «Недавние» в панели GIF. Без повторов: если одну гифку
+// отправляли несколько раз, берётся последнее сообщение с ней.
+func (s *Store) RecentGifs(userID int64, limit int) ([]*model.Message, error) {
+	return s.queryMessages(`
+		SELECT `+messageColumns+` FROM messages m
+		WHERE m.id IN (
+			SELECT MAX(id) FROM messages
+			WHERE kind = ? AND sender_id = ?
+			GROUP BY file
+		)
+		ORDER BY m.id DESC LIMIT ?`,
+		model.KindGIF, userID, limit,
+	)
+}
+
+// GifByFileName ищет уже скачанную гифку по имени файла (например,
+// "giphy-<id>"), чтобы не качать одну и ту же гифку с GIPHY повторно.
+// Нет такой — ErrNotFound.
+func (s *Store) GifByFileName(name string) (*model.Message, error) {
+	m := &model.Message{}
+	err := s.db.QueryRow(`
+		SELECT `+messageColumns+` FROM messages m
+		WHERE m.kind = ? AND m.file_name = ?
+		ORDER BY m.id DESC LIMIT 1`,
+		model.KindGIF, name,
+	).Scan(messageFields(m)...)
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return m, nil
 }

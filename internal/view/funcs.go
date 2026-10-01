@@ -11,10 +11,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/ncmapls/PetWeb/internal/attach"
 	"github.com/ncmapls/PetWeb/internal/media"
+	"github.com/ncmapls/PetWeb/internal/model"
 )
 
 var funcs = template.FuncMap{
@@ -32,6 +34,76 @@ var funcs = template.FuncMap{
 	"waveform":    waveform,
 	"linkify":     linkify,
 	"maxFileSize": func() int64 { return attach.MaxSize },
+	"stickerURL":  StickerURL,
+	"emojiCount":  emojiCount,
+	"userSticker": func(ref string) bool { _, ok := model.UserStickerFile(ref); return ok },
+}
+
+// StickerURL — адрес картинки стикера по ссылке из сообщения:
+// встроенные лежат среди статики (web/static/stickers), свои —
+// в хранилище картинок, как аватары.
+func StickerURL(ref string) string {
+	if model.IsBuiltinSticker(ref) {
+		return "/static/stickers/" + ref + ".svg"
+	}
+	if file, ok := model.UserStickerFile(ref); ok {
+		return media.URL(file)
+	}
+	return ""
+}
+
+// maxBigEmoji — сколько эмодзи подряд ещё показываются крупно.
+const maxBigEmoji = 3
+
+// emojiCount сообщает, сколько эмодзи в тексте, если текст состоит
+// только из эмодзи (пробелы не в счёт) и их не больше трёх; иначе 0.
+// Такие сообщения показываются крупно и без пузыря, как в Telegram.
+//
+// Один эмодзи бывает собран из нескольких символов Unicode:
+//   - 👍🏽 — жест + оттенок кожи (модификатор);
+//   - ❤️ — сердце + «показать цветным» (U+FE0F);
+//   - 👨‍👩‍👧 — несколько эмодзи, склеенных невидимым ZWJ (U+200D);
+//   - 🇷🇺 — флаг из двух «региональных букв».
+//
+// Поэтому считаем не символы, а «основы»: модификаторы и склеенное
+// через ZWJ отдельно не считаются.
+func emojiCount(s string) int {
+	count, regional := 0, 0
+	joined := false // предыдущий символ — ZWJ: следующий эмодзи — часть того же
+	for _, r := range s {
+		switch {
+		case unicode.IsSpace(r):
+		case r == 0x200D: // ZWJ
+			joined = true
+		case r == 0xFE0F || r == 0xFE0E || (r >= 0x1F3FB && r <= 0x1F3FF): // вариант показа, оттенок кожи
+		case r >= 0x1F1E6 && r <= 0x1F1FF: // «региональная буква»: пара — один флаг
+			if regional++; regional%2 == 1 {
+				count++
+			}
+		case isEmoji(r):
+			if !joined {
+				count++
+			}
+			joined = false
+		default:
+			return 0 // обычный текст — значит, не «только эмодзи»
+		}
+	}
+	if count > maxBigEmoji {
+		return 0
+	}
+	return count
+}
+
+// isEmoji — символ из блоков Unicode, где живут эмодзи.
+func isEmoji(r rune) bool {
+	return r >= 0x1F300 && r <= 0x1FAFF || // смайлы, люди, животные, еда, предметы…
+		r >= 0x2600 && r <= 0x27BF || // ☀ ☕ ✨ ❤ и другие «старые» символы
+		r >= 0x1F000 && r <= 0x1F2FF || // 🀄 🃏 🆗 и т.п.
+		r >= 0x2B00 && r <= 0x2BFF || // ⭐ ⬆ ⭕
+		r >= 0x2194 && r <= 0x2199 || r == 0x21A9 || r == 0x21AA || // стрелки-эмодзи ↔ ↩ (а не текстовая →)
+		r == 0x203C || r == 0x2049 || r == 0x00A9 || r == 0x00AE || r == 0x2122 ||
+		r == 0x231A || r == 0x231B || r == 0x2328 || r >= 0x23E9 && r <= 0x23FA
 }
 
 // initial возвращает первую букву имени заглавной — её рисуем

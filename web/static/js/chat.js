@@ -1,5 +1,6 @@
 // chat.js — открытый чат: связывает ленту (feed.js), поле ввода
-// (composer.js), запись (recorder.js) и «живые» события (live.js).
+// (composer.js), запись (recorder.js), панель эмодзи, стикеров и GIF
+// (picker.js) и «живые» события (live.js).
 //
 // Что здесь происходит:
 //   • новые сообщения приходят через live.js и сразу встают в ленту;
@@ -12,6 +13,7 @@ import { onLive } from "./live.js";
 import { distanceFromBottom, insertMessages, markOutRead, prependMessages, scrollToBottom, updateDays } from "./feed.js";
 import { initComposer } from "./composer.js";
 import { initRecorder } from "./recorder.js";
+import { initPicker } from "./picker.js";
 
 // getJSON — GET-запрос за JSON к нашему серверу.
 async function getJSON(url) {
@@ -135,6 +137,7 @@ export function initChat() {
   initScrollDown(chat);
   const send = initComposer(chat);
   initRecorder(chat, send);
+  initPicker(chat, send);
 
   onLive("message", (e) => {
     if (e.peer !== chat.peerId || !e.html) return;

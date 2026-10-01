@@ -52,6 +52,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /chat/{tag}/read", s.requireProfile(s.chatRead))
 	mux.HandleFunc("GET /files/{id}", s.requireProfile(s.chatFile))
 	mux.HandleFunc("GET /api/chats", s.requireProfile(s.dialogsAPI))
+	// Стикеры и GIF: панель в поле ввода, свои стикеры, поиск GIF (stickers.go).
+	mux.HandleFunc("GET /api/picker", s.requireProfile(s.pickerAPI))
+	mux.HandleFunc("GET /api/gifs", s.requireProfile(s.gifsAPI))
+	mux.HandleFunc("POST /stickers", s.requireProfile(s.stickerUpload))
+	mux.HandleFunc("POST /stickers/save", s.requireProfile(s.stickerSave))
+	mux.HandleFunc("POST /stickers/{id}/delete", s.requireProfile(s.stickerDelete))
 	// Поток событий: новые сообщения и отметки о прочтении (events.go).
 	mux.HandleFunc("GET /events", s.requireProfile(s.events))
 

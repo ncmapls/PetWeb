@@ -65,10 +65,11 @@ CREATE TABLE IF NOT EXISTS chat_members (
 -- Индекс для списка чатов пользователя.
 CREATE INDEX IF NOT EXISTS chat_members_user_idx ON chat_members(user_id);
 
--- Сообщения. kind — вид: text, photo, video, voice, circle, file.
+-- Сообщения. kind — вид: text, photo, video, gif, voice, circle, sticker, file.
 -- Поля file* заполнены у сообщений с файлом: сам файл хранит пакет
 -- attach, а здесь его имя на диске, исходное имя, тип и размер.
 -- duration и waveform — длительность и «волна» голосовых и кружков.
+-- sticker — ссылка на стикер: "cat/hello" или "u/<файл>".
 -- created_at — Unix-время (секунды): его удобно сравнивать и сортировать.
 CREATE TABLE IF NOT EXISTS messages (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -82,8 +83,25 @@ CREATE TABLE IF NOT EXISTS messages (
 	file_size  INTEGER NOT NULL DEFAULT 0,
 	duration   INTEGER NOT NULL DEFAULT 0,
 	waveform   TEXT    NOT NULL DEFAULT '',
+	sticker    TEXT    NOT NULL DEFAULT '',
 	created_at INTEGER NOT NULL
 );
 
 -- Индекс для истории чата: сообщения одного чата по порядку.
 CREATE INDEX IF NOT EXISTS messages_chat_idx ON messages(chat_id, id);
+
+-- Индекс для «Недавних GIF»: какие гифки человек уже отправлял.
+CREATE INDEX IF NOT EXISTS messages_kind_idx ON messages(kind, sender_id);
+
+-- ---------- Стикеры ----------
+
+-- Свои стикеры: какие картинки человек добавил в свой набор. Сама
+-- картинка лежит в хранилище media (как аватары), здесь — только «чья».
+-- UNIQUE не даёт добавить одну и ту же картинку в набор дважды.
+CREATE TABLE IF NOT EXISTS stickers (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	file       TEXT NOT NULL,
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	UNIQUE (user_id, file)
+);
