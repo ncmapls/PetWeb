@@ -30,7 +30,7 @@ type sendResponse struct {
 
 // send отправляет сообщение так же, как chat.js: multipart-форма
 // с заголовком Accept: application/json. filename == "" — без файла.
-func (c *client) send(nickname string, fields map[string]string, filename string, content []byte) (int, sendResponse) {
+func (c *client) send(tag string, fields map[string]string, filename string, content []byte) (int, sendResponse) {
 	c.t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
@@ -42,7 +42,7 @@ func (c *client) send(nickname string, fields map[string]string, filename string
 		fw.Write(content)
 	}
 	mw.Close()
-	req, _ := http.NewRequest(http.MethodPost, c.base+"/chat/"+nickname+"/messages", &body)
+	req, _ := http.NewRequest(http.MethodPost, c.base+"/chat/"+tag+"/messages", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	req.Header.Set("Accept", "application/json")
 	status, _, respBody := c.do(req)
@@ -55,9 +55,9 @@ func (c *client) send(nickname string, fields map[string]string, filename string
 
 // sendOK отправляет сообщение и проверяет, что оно ушло. Возвращает
 // id и HTML первого сообщения из ответа.
-func (c *client) sendOK(nickname string, fields map[string]string, filename string, content []byte) (int64, string) {
+func (c *client) sendOK(tag string, fields map[string]string, filename string, content []byte) (int64, string) {
 	c.t.Helper()
-	status, resp := c.send(nickname, fields, filename, content)
+	status, resp := c.send(tag, fields, filename, content)
 	if status != http.StatusOK || len(resp.Messages) == 0 {
 		c.t.Fatalf("отправка %v %q: статус %d, ошибка %q", fields, filename, status, resp.Error)
 	}

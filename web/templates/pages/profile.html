@@ -1,5 +1,5 @@
 {{/*
-  Страница профиля /u/{nickname} — в духе Facebook:
+  Страница профиля /u/{tag} — в духе Facebook:
     • шапка: обложка, круглый аватар, частично заходящий на неё, имя и кнопка;
     • ниже две колонки: «Информация» (узкая) и «Фотографии» (широкая).
   Обложка окрашена в тот же цвет, что и аватар-заглушка пользователя,
@@ -9,7 +9,7 @@
 */}}
 {{template "app" .}}
 
-{{define "title"}}@{{.Profile.Nickname}}{{end}}
+{{define "title"}}{{.Profile.Nickname}} (@{{.Profile.Tag}}){{end}}
 
 {{define "content"}}
 <section class="scroll">
@@ -21,12 +21,12 @@
       <div class="profile-avatar">{{template "avatar" .Profile}}</div>
       <div class="profile-titles">
         <h1 class="profile-name">{{.Profile.Nickname}}</h1>
-        <p class="profile-sub">@{{.Profile.Nickname}} · фотографий: {{len .Photos}}</p>
+        <p class="profile-sub">@{{.Profile.Tag}} · фотографий: {{len .Photos}}</p>
       </div>
       {{if .IsOwn}}
       <a class="btn btn-secondary" href="/settings">{{template "icon-edit"}} Редактировать профиль</a>
       {{else}}
-      <a class="btn" href="/chat/{{.Profile.Nickname}}">{{template "icon-chat"}} Написать</a>
+      <a class="btn" href="/chat/{{.Profile.Tag}}">{{template "icon-chat"}} Написать</a>
       {{end}}
     </div>
   </div>
@@ -38,7 +38,7 @@
         {{if .Profile.About}}
         <li>{{template "icon-info"}}<div><p class="info-value about">{{.Profile.About}}</p><p class="info-label">О себе</p></div></li>
         {{end}}
-        <li>{{template "icon-at"}}<div><p class="info-value">@{{.Profile.Nickname}}</p><p class="info-label">Никнейм</p></div></li>
+        <li>{{template "icon-at"}}<div><p class="info-value">@{{.Profile.Tag}}</p><p class="info-label">Тег</p></div></li>
         {{with birthday .Profile.BirthDate}}
         <li>{{template "icon-calendar"}}<div><p class="info-value">{{.}}</p><p class="info-label">День рождения</p></div></li>
         {{end}}

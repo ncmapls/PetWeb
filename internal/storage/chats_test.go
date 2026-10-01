@@ -43,7 +43,7 @@ func TestEnsureChat(t *testing.T) {
 		want bool
 	}{{alice, true}, {bob, true}, {carol, false}} {
 		if ok, err := s.IsMember(id1, tt.user.ID); err != nil || ok != tt.want {
-			t.Errorf("IsMember(%s) = %v, %v", tt.user.Nickname, ok, err)
+			t.Errorf("IsMember(%s) = %v, %v", tt.user.Tag, ok, err)
 		}
 	}
 }
@@ -105,8 +105,8 @@ func TestDialogsAndReadMarks(t *testing.T) {
 	if err != nil || len(dialogs) != 2 {
 		t.Fatalf("Dialogs: %d чатов, %v", len(dialogs), err)
 	}
-	if dialogs[0].Peer.Nickname != "carol" || dialogs[1].Peer.Nickname != "bob" {
-		t.Errorf("порядок чатов: %s, %s", dialogs[0].Peer.Nickname, dialogs[1].Peer.Nickname)
+	if dialogs[0].Peer.Tag != "carol" || dialogs[1].Peer.Tag != "bob" {
+		t.Errorf("порядок чатов: %s, %s", dialogs[0].Peer.Tag, dialogs[1].Peer.Tag)
 	}
 	if d := dialogs[1]; d.Unread != 2 || d.Last.Text != "как дела?" || d.LastOut() {
 		t.Errorf("чат с Бобом: непрочитанных %d, последнее %q, LastOut=%v", d.Unread, d.Last.Text, d.LastOut())

@@ -38,17 +38,22 @@ func TestProfileInputValidate(t *testing.T) {
 		in   ProfileInput
 		ok   bool
 	}{
-		{"всё заполнено", ProfileInput{Nickname: "Alice_W", About: "Привет", BirthDate: "2000-03-12"}, true},
-		{"только никнейм", ProfileInput{Nickname: "bob"}, true},
-		{"никнейм с @ и пробелами", ProfileInput{Nickname: "  @bob  "}, true},
-		{"никнейм с цифры", ProfileInput{Nickname: "1bob"}, false},
-		{"короткий никнейм", ProfileInput{Nickname: "bo"}, false},
-		{"кириллица в никнейме", ProfileInput{Nickname: "боб"}, false},
-		{"«о себе» ровно 500 символов", ProfileInput{Nickname: "bob", About: strings.Repeat("я", 500)}, true},
-		{"«о себе» длиннее 500", ProfileInput{Nickname: "bob", About: strings.Repeat("я", 501)}, false},
-		{"дата в будущем", ProfileInput{Nickname: "bob", BirthDate: "2030-01-01"}, false},
-		{"дата до 1900", ProfileInput{Nickname: "bob", BirthDate: "1899-12-31"}, false},
-		{"дата не в том формате", ProfileInput{Nickname: "bob", BirthDate: "12.03.2000"}, false},
+		{"всё заполнено", ProfileInput{Nickname: "Алиса", Tag: "Alice_W", About: "Привет", BirthDate: "2000-03-12"}, true},
+		{"только никнейм и тег", ProfileInput{Nickname: "Боб", Tag: "bob"}, true},
+		{"никнейм с пробелами и эмодзи", ProfileInput{Nickname: "Иван Петров 🙂", Tag: "ivan"}, true},
+		{"никнейм ровно 64 символа", ProfileInput{Nickname: strings.Repeat("я", 64), Tag: "bob"}, true},
+		{"никнейм длиннее 64", ProfileInput{Nickname: strings.Repeat("я", 65), Tag: "bob"}, false},
+		{"пустой никнейм", ProfileInput{Nickname: "   ", Tag: "bob"}, false},
+		{"тег с @ и пробелами", ProfileInput{Nickname: "Боб", Tag: "  @bob  "}, true},
+		{"нет тега", ProfileInput{Nickname: "Боб"}, false},
+		{"тег с цифры", ProfileInput{Nickname: "Боб", Tag: "1bob"}, false},
+		{"короткий тег", ProfileInput{Nickname: "Боб", Tag: "bo"}, false},
+		{"кириллица в теге", ProfileInput{Nickname: "Боб", Tag: "боб"}, false},
+		{"«о себе» ровно 500 символов", ProfileInput{Nickname: "Боб", Tag: "bob", About: strings.Repeat("я", 500)}, true},
+		{"«о себе» длиннее 500", ProfileInput{Nickname: "Боб", Tag: "bob", About: strings.Repeat("я", 501)}, false},
+		{"дата в будущем", ProfileInput{Nickname: "Боб", Tag: "bob", BirthDate: "2030-01-01"}, false},
+		{"дата до 1900", ProfileInput{Nickname: "Боб", Tag: "bob", BirthDate: "1899-12-31"}, false},
+		{"дата не в том формате", ProfileInput{Nickname: "Боб", Tag: "bob", BirthDate: "12.03.2000"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -62,8 +67,8 @@ func TestProfileInputValidate(t *testing.T) {
 
 // TestProfileInputNormalize проверяет очистку ввода.
 func TestProfileInputNormalize(t *testing.T) {
-	got := ProfileInput{Nickname: " @Bob ", About: "  строка 1\r\nстрока 2 ", BirthDate: " 2000-01-02 "}.Normalize()
-	want := ProfileInput{Nickname: "Bob", About: "строка 1\nстрока 2", BirthDate: "2000-01-02"}
+	got := ProfileInput{Nickname: "  Иван \n  Петров\x00 ", Tag: " @Bob ", About: "  строка 1\r\nстрока 2 ", BirthDate: " 2000-01-02 "}.Normalize()
+	want := ProfileInput{Nickname: "Иван Петров", Tag: "Bob", About: "строка 1\nстрока 2", BirthDate: "2000-01-02"}
 	if got != want {
 		t.Errorf("получили %+v, ожидали %+v", got, want)
 	}

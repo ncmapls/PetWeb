@@ -30,7 +30,7 @@ type sentMessage struct {
 	HTML string `json:"html"` // как оно выглядит у отправителя
 }
 
-// sendMessage принимает сообщение (POST /chat/{nickname}/messages).
+// sendMessage принимает сообщение (POST /chat/{tag}/messages).
 //
 // Порядок действий:
 //  1. Ограничиваем размер запроса (MaxBytesReader) и читаем форму:
@@ -46,7 +46,7 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, me *model.U
 	if peer == nil {
 		return
 	}
-	back := "/chat/" + peer.Nickname
+	back := "/chat/" + peer.Tag
 
 	// fail сообщает об ошибке: JS получит JSON с текстом, а обычная
 	// форма — редирект обратно в чат с flash-сообщением.

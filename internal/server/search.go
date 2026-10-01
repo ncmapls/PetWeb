@@ -1,6 +1,6 @@
 package server
 
-// search.go — поиск людей по никнейму для левой панели.
+// search.go — поиск людей по тегу для левой панели.
 // Клик по найденному человеку открывает чат с ним.
 
 import (
@@ -17,15 +17,17 @@ const searchLimit = 20
 // searchResult — один найденный пользователь в JSON-ответе.
 // Отдаём только публичные поля: логин и прочие данные не раскрываются.
 type searchResult struct {
-	Nickname string `json:"nickname"`
-	Avatar   string `json:"avatar"` // адрес картинки или "", если аватара нет
-	About    string `json:"about"`  // первая строка «о себе», для подписи в списке
-	Color    int    `json:"color"`  // номер цвета кружка-заглушки (как в Telegram)
+	Tag      string `json:"tag"`      // @тег — по нему нашли, по нему же откроется чат
+	Nickname string `json:"nickname"` // имя для показа
+	Avatar   string `json:"avatar"`   // адрес картинки или "", если аватара нет
+	About    string `json:"about"`    // первая строка «о себе»
+	Color    int    `json:"color"`    // номер цвета кружка-заглушки (как в Telegram)
 }
 
 // searchAPI обрабатывает GET /api/search?q=... и возвращает JSON-массив.
-// Его вызывает search.js по мере набора текста в поле поиска.
-// Ведущий "@" в запросе игнорируется, чтобы работали и "alex", и "@alex".
+// Ищет по тегу (см. storage.SearchUsers). Его вызывает search.js по мере
+// набора текста в поле поиска. Ведущий "@" в запросе игнорируется,
+// чтобы работали и "alex", и "@alex".
 func (s *Server) searchAPI(w http.ResponseWriter, r *http.Request, me *model.User) {
 	q := strings.TrimPrefix(strings.TrimSpace(r.URL.Query().Get("q")), "@")
 
@@ -38,6 +40,7 @@ func (s *Server) searchAPI(w http.ResponseWriter, r *http.Request, me *model.Use
 		}
 		for _, u := range users {
 			results = append(results, searchResult{
+				Tag:      u.Tag,
 				Nickname: u.Nickname,
 				Avatar:   media.URL(u.Avatar),
 				About:    model.FirstLine(u.About, 80),

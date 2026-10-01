@@ -21,7 +21,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, me *model.User) {
 
 // formFromUser заполняет форму текущими данными профиля.
 func formFromUser(u *model.User) view.Form {
-	return view.Form{ProfileInput: model.ProfileInput{Nickname: u.Nickname, About: u.About, BirthDate: u.BirthDate}}
+	return view.Form{ProfileInput: model.ProfileInput{Nickname: u.Nickname, Tag: u.Tag, About: u.About, BirthDate: u.BirthDate}}
 }
 
 // ---------- Заполнение и редактирование ----------
@@ -56,7 +56,7 @@ func (s *Server) settingsSubmit(w http.ResponseWriter, r *http.Request, me *mode
 //     отправить гигантский файл и забить диск или память.
 //  2. Приводим поля к единому виду и проверяем их (пакет model).
 //  3. Если выбран новый аватар — сохраняем файл.
-//  4. Обновляем запись в базе. Если никнейм занят — удаляем только что
+//  4. Обновляем запись в базе. Если тег занят — удаляем только что
 //     сохранённый файл и показываем ошибку.
 //  5. Только после успешного сохранения удаляем старый файл аватара.
 func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, me *model.User, page string) {
@@ -79,6 +79,7 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, me *model.U
 
 	input := model.ProfileInput{
 		Nickname:  r.FormValue("nickname"),
+		Tag:       r.FormValue("tag"),
 		About:     r.FormValue("about"),
 		BirthDate: r.FormValue("birth_date"),
 	}.Normalize()
@@ -90,6 +91,7 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, me *model.U
 
 	updated := *me // копия: me остаётся исходным, если что-то пойдёт не так
 	updated.Nickname = input.Nickname
+	updated.Tag = input.Tag
 	updated.About = input.About
 	updated.BirthDate = input.BirthDate
 
@@ -113,7 +115,7 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, me *model.U
 	if err := s.store.UpdateProfile(&updated); err != nil {
 		s.images.Remove(newAvatar) // откатываем только что сохранённый файл
 		if errors.Is(err, storage.ErrDuplicate) {
-			fail(http.StatusUnprocessableEntity, "Никнейм @"+updated.Nickname+" уже занят")
+			fail(http.StatusUnprocessableEntity, "Тег @"+updated.Tag+" уже занят")
 			return
 		}
 		s.serverError(w, err)
@@ -122,16 +124,16 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, me *model.U
 	if updated.Avatar != me.Avatar {
 		s.images.Remove(me.Avatar) // старый аватар больше не нужен
 	}
-	http.Redirect(w, r, "/u/"+updated.Nickname, http.StatusSeeOther)
+	http.Redirect(w, r, "/u/"+updated.Tag, http.StatusSeeOther)
 }
 
 // ---------- Страница профиля ----------
 
-// profilePage показывает профиль по адресу /u/{nickname}:
-// аватар, никнейм, «о себе», день рождения и галерею фотографий.
+// profilePage показывает профиль по адресу /u/{tag}:
+// аватар, никнейм и тег, «о себе», день рождения и галерею фотографий.
 // На своём профиле дополнительно доступны загрузка и удаление фото.
 func (s *Server) profilePage(w http.ResponseWriter, r *http.Request, me *model.User) {
-	user, err := s.store.UserByNickname(r.PathValue("nickname"))
+	user, err := s.store.UserByTag(r.PathValue("tag"))
 	if errors.Is(err, storage.ErrNotFound) {
 		s.render(w, r, http.StatusNotFound, view.PageNotFound, &view.Page{Me: me})
 		return

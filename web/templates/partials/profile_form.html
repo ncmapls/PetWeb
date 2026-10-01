@@ -22,10 +22,18 @@
   {{end}}
 
   <div class="field">
-    <input id="nickname" name="nickname" value="{{.Form.Nickname}}" placeholder=" " required
-           minlength="3" maxlength="33" pattern="@?[A-Za-z][A-Za-z0-9_]{2,31}" autocomplete="off" spellcheck="false">
+    <input id="nickname" name="nickname" value="{{.Form.Nickname}}" placeholder=" " required maxlength="64" autocomplete="nickname">
     <label for="nickname">Никнейм</label>
-    <p class="field-hint">Латиница, цифры и «_». По нему вас найдут в поиске.</p>
+    <p class="field-hint">Так вас будут видеть другие. Можно по-русски, с пробелами и эмодзи.</p>
+  </div>
+
+  {{/* Тег — уникальный, как username в Telegram. "@" в начале можно не писать:
+       pattern его допускает, а сервер всё равно отбросит. */}}
+  <div class="field">
+    <input id="tag" name="tag" value="{{.Form.Tag}}" placeholder=" " required
+           minlength="3" maxlength="33" pattern="@?[A-Za-z][A-Za-z0-9_]{2,31}" autocomplete="off" spellcheck="false">
+    <label for="tag">Тег</label>
+    <p class="field-hint">Уникальный, как @username в Telegram: латиница, цифры и «_». По тегу вас найдут в поиске.</p>
   </div>
 
   <div class="field">

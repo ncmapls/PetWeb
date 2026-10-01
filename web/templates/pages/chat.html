@@ -1,5 +1,5 @@
 {{/*
-  Страница чата /chat/{nickname} — как открытый чат в Telegram:
+  Страница чата /chat/{tag} — как открытый чат в Telegram:
     • шапка с собеседником (клик — его профиль);
     • лента сообщений на узорном фоне;
     • внизу — поле ввода: скрепка для файлов, текст и справа кнопки
@@ -14,14 +14,14 @@
 {{define "bodyclass"}}is-chat{{end}}
 
 {{define "content"}}
-<section class="chat" data-peer-id="{{.Peer.ID}}" data-peer="{{.Peer.Nickname}}">
+<section class="chat" data-peer-id="{{.Peer.ID}}" data-peer="{{.Peer.Tag}}">
   <header class="chat-head">
     <a class="icon-btn chat-back" href="/" aria-label="К списку чатов">{{template "icon-back"}}</a>
-    <a class="chat-peer" href="/u/{{.Peer.Nickname}}" title="Открыть профиль">
+    <a class="chat-peer" href="/u/{{.Peer.Tag}}" title="Открыть профиль">
       {{template "avatar" .Peer}}
       <span class="chat-peer-text">
         <span class="chat-peer-name">{{.Peer.Nickname}}</span>
-        <span class="chat-peer-sub">@{{.Peer.Nickname}}</span>
+        <span class="chat-peer-sub">@{{.Peer.Tag}}</span>
       </span>
     </a>
   </header>
@@ -47,7 +47,7 @@
   </div>
   <button class="scroll-down" type="button" aria-label="К последним сообщениям" hidden>{{template "icon-down"}}<span class="unread" hidden></span></button>
 
-  <form class="composer" id="composer" method="post" action="/chat/{{.Peer.Nickname}}/messages" enctype="multipart/form-data" data-max-size="{{maxFileSize}}">
+  <form class="composer" id="composer" method="post" action="/chat/{{.Peer.Tag}}/messages" enctype="multipart/form-data" data-max-size="{{maxFileSize}}">
     {{if .Error}}<div class="alert composer-alert" role="alert">{{.Error}}</div>{{end}}
     {{/* Выбранные, но ещё не отправленные файлы (заполняет composer.js). */}}
     <div class="composer-tray" hidden></div>

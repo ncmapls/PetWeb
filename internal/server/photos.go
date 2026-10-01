@@ -28,7 +28,7 @@ func isUserFileError(err error) bool {
 // сообщается flash-сообщением на странице профиля: после POST мы
 // делаем редирект, поэтому ошибку передаём через cookie.
 func (s *Server) photosUpload(w http.ResponseWriter, r *http.Request, me *model.User) {
-	back := "/u/" + me.Nickname
+	back := "/u/" + me.Tag
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxPhotosPerUpload*media.MaxImageSize+(1<<20))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
@@ -95,5 +95,5 @@ func (s *Server) photoDelete(w http.ResponseWriter, r *http.Request, me *model.U
 		return
 	}
 	s.images.Remove(photo.Filename)
-	http.Redirect(w, r, "/u/"+me.Nickname, http.StatusSeeOther)
+	http.Redirect(w, r, "/u/"+me.Tag, http.StatusSeeOther)
 }

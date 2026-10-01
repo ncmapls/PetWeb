@@ -20,14 +20,15 @@ func newTestStore(t *testing.T) *Store {
 	return s
 }
 
-// newUser создаёт пользователя с заполненным никнеймом.
-func newUser(t *testing.T, s *Store, login, nickname string) *model.User {
+// newUser создаёт пользователя с заполненным профилем: тегом и никнеймом
+// «Пользователь <логин>» (он нарочно не похож на тег).
+func newUser(t *testing.T, s *Store, login, tag string) *model.User {
 	t.Helper()
 	id, err := s.CreateUser(login, "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
-	u := &model.User{ID: id, Login: login, Nickname: nickname}
+	u := &model.User{ID: id, Login: login, Tag: tag, Nickname: "Пользователь " + login}
 	if err := s.UpdateProfile(u); err != nil {
 		t.Fatal(err)
 	}
@@ -42,9 +43,9 @@ func TestUsers(t *testing.T) {
 		t.Errorf("логин без учёта регистра должен быть занят, получили %v", err)
 	}
 
-	got, err := s.UserByNickname("alice_w")
-	if err != nil || got.ID != alice.ID {
-		t.Fatalf("поиск по нику без учёта регистра: %+v, %v", got, err)
+	got, err := s.UserByTag("alice_w")
+	if err != nil || got.ID != alice.ID || got.Nickname != "Пользователь alice" {
+		t.Fatalf("поиск по тегу без учёта регистра: %+v, %v", got, err)
 	}
 
 	id, hash, err := s.CredentialsByLogin("Alice")
@@ -54,14 +55,19 @@ func TestUsers(t *testing.T) {
 	if _, _, err := s.CredentialsByLogin("nobody"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("несуществующий логин: ожидали ErrNotFound, получили %v", err)
 	}
-	if _, err := s.UserByNickname("nobody"); !errors.Is(err, ErrNotFound) {
-		t.Errorf("несуществующий ник: ожидали ErrNotFound, получили %v", err)
+	if _, err := s.UserByTag("nobody"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("несуществующий тег: ожидали ErrNotFound, получили %v", err)
 	}
 
 	bob := newUser(t, s, "bob", "bob")
-	bob.Nickname = "ALICE_W"
+	bob.Tag = "ALICE_W"
 	if err := s.UpdateProfile(bob); !errors.Is(err, ErrDuplicate) {
-		t.Errorf("занятый ник: ожидали ErrDuplicate, получили %v", err)
+		t.Errorf("занятый тег: ожидали ErrDuplicate, получили %v", err)
+	}
+	// А одинаковые никнеймы — можно: это просто имя для показа.
+	bob.Tag, bob.Nickname = "bob", alice.Nickname
+	if err := s.UpdateProfile(bob); err != nil {
+		t.Errorf("одинаковый никнейм должен сохраняться: %v", err)
 	}
 }
 
@@ -71,6 +77,12 @@ func TestSearchUsers(t *testing.T) {
 	newUser(t, s, "u1", "alice_w")
 	newUser(t, s, "u2", "malice")
 	newUser(t, s, "u3", "bob")
+	// Никнейм похож на запрос, но ищем только по тегу — zed не найдётся.
+	zed := newUser(t, s, "u4", "zed")
+	zed.Nickname = "alice из Зазеркалья"
+	if err := s.UpdateProfile(zed); err != nil {
+		t.Fatal(err)
+	}
 
 	tests := []struct {
 		query string
@@ -80,6 +92,7 @@ func TestSearchUsers(t *testing.T) {
 		{"ALI", []string{"alice_w", "malice"}}, // без учёта регистра
 		{"_", []string{"alice_w"}},             // "_" ищется буквально, а не как «любой символ»
 		{"%", nil},                             // "%" тоже
+		{"Зазеркалья", nil},                    // по никнейму не ищем
 		{"zzz", nil},
 	}
 	for _, tt := range tests {
@@ -89,7 +102,7 @@ func TestSearchUsers(t *testing.T) {
 		}
 		var got []string
 		for _, u := range users {
-			got = append(got, u.Nickname)
+			got = append(got, u.Tag)
 		}
 		if len(got) != len(tt.want) {
 			t.Errorf("запрос %q: получили %v, ожидали %v", tt.query, got, tt.want)

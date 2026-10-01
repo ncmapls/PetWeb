@@ -23,11 +23,11 @@ const (
 	catchUpLimit = 200
 )
 
-// chatPeer находит собеседника по {nickname} из адреса.
+// chatPeer находит собеседника по {tag} из адреса.
 // Если его нет, сам отвечает 404 и возвращает nil. Писать самому себе
 // нельзя — такой запрос отправляем на главную.
 func (s *Server) chatPeer(w http.ResponseWriter, r *http.Request, me *model.User) *model.User {
-	peer, err := s.store.UserByNickname(r.PathValue("nickname"))
+	peer, err := s.store.UserByTag(r.PathValue("tag"))
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
 		if wantsJSON(r) {

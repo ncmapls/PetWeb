@@ -18,6 +18,7 @@ import (
 const (
 	MinPasswordLen = 6
 	MaxPasswordLen = 72  // bcrypt учитывает только первые 72 байта пароля
+	MaxNicknameLen = 64  // символов в никнейме — как имя в Telegram
 	MaxAboutLen    = 500 // символов в поле «О себе»
 
 	MaxMessageLen  = 4096 // символов в сообщении — как в Telegram
@@ -29,9 +30,9 @@ const (
 var (
 	// loginRe — логин: 3–32 символа, латиница, цифры, "_", "." и "-".
 	loginRe = regexp.MustCompile(`^[a-zA-Z0-9_.-]{3,32}$`)
-	// nicknameRe — никнейм: 3–32 символа, латиница, цифры и "_",
-	// первая — буква. Правило похоже на username в Telegram.
-	nicknameRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]{2,31}$`)
+	// tagRe — тег: 3–32 символа, латиница, цифры и "_", первая — буква.
+	// Правило похоже на username в Telegram.
+	tagRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]{2,31}$`)
 )
 
 // ValidationError — ошибка во введённых данных. Её текст написан
@@ -58,16 +59,19 @@ func ValidateCredentials(login, password, confirm string) error {
 
 // ProfileInput — поля формы профиля (всё, кроме аватара).
 type ProfileInput struct {
-	Nickname  string
+	Nickname  string // имя для показа — любое
+	Tag       string // уникальный @тег — латиница
 	About     string
 	BirthDate string // "ГГГГ-ММ-ДД" или ""
 }
 
-// Normalize приводит ввод к единому виду: убирает пробелы по краям
-// и ведущий "@" у никнейма, заменяет переносы строк Windows (\r\n) на \n.
+// Normalize приводит ввод к единому виду: в никнейме убирает лишние
+// пробелы и невидимые управляющие символы, у тега — пробелы по краям
+// и ведущий "@", в «о себе» заменяет переносы строк Windows (\r\n) на \n.
 func (p ProfileInput) Normalize() ProfileInput {
 	return ProfileInput{
-		Nickname:  strings.TrimPrefix(strings.TrimSpace(p.Nickname), "@"),
+		Nickname:  NormalizeName(p.Nickname),
+		Tag:       strings.TrimPrefix(strings.TrimSpace(p.Tag), "@"),
 		About:     NormalizeText(p.About),
 		BirthDate: strings.TrimSpace(p.BirthDate),
 	}
@@ -77,8 +81,14 @@ func (p ProfileInput) Normalize() ProfileInput {
 // рождения не оказалась в будущем. Это параметр, а не time.Now()
 // внутри функции, чтобы в тестах можно было подставить любую дату.
 func (p ProfileInput) Validate(now time.Time) error {
-	if !nicknameRe.MatchString(p.Nickname) {
-		return ValidationError("Никнейм: от 3 до 32 символов — латиница, цифры и «_», начинается с буквы")
+	if p.Nickname == "" {
+		return ValidationError("Укажите никнейм — так вас будут видеть другие")
+	}
+	if utf8.RuneCountInString(p.Nickname) > MaxNicknameLen {
+		return ValidationError(fmt.Sprintf("Никнейм — не длиннее %d символов", MaxNicknameLen))
+	}
+	if !tagRe.MatchString(p.Tag) {
+		return ValidationError("Тег: от 3 до 32 символов — латиница, цифры и «_», начинается с буквы")
 	}
 	if utf8.RuneCountInString(p.About) > MaxAboutLen {
 		return ValidationError(fmt.Sprintf("Поле «О себе» — не длиннее %d символов", MaxAboutLen))

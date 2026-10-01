@@ -29,17 +29,20 @@ func (s *Store) CredentialsByLogin(login string) (id int64, passwordHash string,
 	return id, passwordHash, notFound(err)
 }
 
-// UserByNickname ищет пользователя по точному никнейму (без учёта регистра).
-func (s *Store) UserByNickname(nickname string) (*model.User, error) {
-	return scanUser(s.db.QueryRow(`SELECT `+userColumns+` FROM users u WHERE u.nickname = ?`, nickname))
+// UserByTag ищет пользователя по точному тегу (без учёта регистра).
+func (s *Store) UserByTag(tag string) (*model.User, error) {
+	return scanUser(s.db.QueryRow(`SELECT `+userColumns+` FROM users u WHERE u.tag = ?`, tag))
 }
 
 // UpdateProfile сохраняет редактируемые поля профиля.
-// Если никнейм занят другим пользователем — ErrDuplicate.
+// Если тег занят другим пользователем — ErrDuplicate. Одинаковые
+// никнеймы — можно: это просто имя для показа.
+// NULLIF в запросе сохраняет пустой тег как NULL: UNIQUE не считает
+// NULL одинаковыми, а пустые строки считал бы.
 func (s *Store) UpdateProfile(u *model.User) error {
 	_, err := s.db.Exec(
-		`UPDATE users SET nickname = ?, avatar = ?, about = ?, birth_date = ? WHERE id = ?`,
-		u.Nickname, u.Avatar, u.About, u.BirthDate, u.ID,
+		`UPDATE users SET tag = NULLIF(?, ''), nickname = ?, avatar = ?, about = ?, birth_date = ? WHERE id = ?`,
+		u.Tag, u.Nickname, u.Avatar, u.About, u.BirthDate, u.ID,
 	)
 	if isUniqueViolation(err) {
 		return ErrDuplicate
@@ -47,15 +50,16 @@ func (s *Store) UpdateProfile(u *model.User) error {
 	return err
 }
 
-// SearchUsers ищет пользователей, в никнейме которых есть query.
-// Сначала идут ники, которые НАЧИНАЮТСЯ с запроса, затем остальные
+// SearchUsers ищет пользователей, в теге которых есть query. Никнейм
+// в поиске не участвует — как в Telegram, людей находят по @тегу.
+// Сначала идут теги, которые НАЧИНАЮТСЯ с запроса, затем остальные
 // по алфавиту. Сам ищущий (excludeID) в выдачу не попадает.
 func (s *Store) SearchUsers(query string, excludeID int64, limit int) ([]*model.User, error) {
 	q := escapeLike(query)
 	rows, err := s.db.Query(`
 		SELECT `+userColumns+` FROM users u
-		WHERE u.nickname LIKE ? ESCAPE '\' AND u.id <> ?
-		ORDER BY (u.nickname LIKE ? ESCAPE '\') DESC, u.nickname
+		WHERE u.tag LIKE ? ESCAPE '\' AND u.id <> ?
+		ORDER BY (u.tag LIKE ? ESCAPE '\') DESC, u.tag
 		LIMIT ?`,
 		"%"+q+"%", excludeID, q+"%", limit,
 	)

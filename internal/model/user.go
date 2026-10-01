@@ -12,15 +12,16 @@ package model
 type User struct {
 	ID        int64
 	Login     string // нужен только для входа, никому не показывается
-	Nickname  string // публичное имя; "" — профиль ещё не заполнен
+	Tag       string // уникальный @тег, как username в Telegram: по нему ищут, он в адресах; "" — профиль ещё не заполнен
+	Nickname  string // имя, которое видят другие: любое, не обязательно уникальное
 	Avatar    string // имя файла картинки или ""
 	About     string
 	BirthDate string // "ГГГГ-ММ-ДД" или ""
 }
 
 // HasProfile сообщает, прошёл ли пользователь шаг заполнения профиля.
-// Никнейм обязателен, поэтому его наличие и есть признак готового профиля.
-func (u *User) HasProfile() bool { return u.Nickname != "" }
+// Тег обязателен, поэтому его наличие и есть признак готового профиля.
+func (u *User) HasProfile() bool { return u.Tag != "" }
 
 // avatarColors — сколько цветов для аватаров-заглушек описано в CSS (.c0–.c6).
 const avatarColors = 7

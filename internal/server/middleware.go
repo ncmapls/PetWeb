@@ -44,7 +44,7 @@ func (s *Server) requireAuth(h authHandler) http.HandlerFunc {
 }
 
 // requireProfile дополнительно требует заполненный профиль:
-// пока нет никнейма, пользователя всегда возвращает на /setup.
+// пока нет тега, пользователя всегда возвращает на /setup.
 func (s *Server) requireProfile(h authHandler) http.HandlerFunc {
 	return s.requireAuth(func(w http.ResponseWriter, r *http.Request, me *model.User) {
 		if !me.HasProfile() {

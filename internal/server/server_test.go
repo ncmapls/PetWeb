@@ -126,14 +126,15 @@ func expectRedirect(t *testing.T, step string, status int, location, want string
 	}
 }
 
-// register регистрирует пользователя и заполняет ему профиль.
-func register(t *testing.T, ts *httptest.Server, login, nickname string) *client {
+// register регистрирует пользователя и заполняет ему профиль:
+// тег tag и никнейм «Пользователь <tag>».
+func register(t *testing.T, ts *httptest.Server, login, tag string) *client {
 	t.Helper()
 	c := newClient(t, ts)
 	st, loc, _ := c.postForm("/register", url.Values{"login": {login}, "password": {"secret1"}, "password_confirm": {"secret1"}})
 	expectRedirect(t, "регистрация "+login, st, loc, "/setup")
-	st, loc, _ = c.postMultipart("/setup", map[string]string{"nickname": nickname, "about": "Привет!"}, nil)
-	expectRedirect(t, "профиль "+login, st, loc, "/u/"+nickname)
+	st, loc, _ = c.postMultipart("/setup", map[string]string{"nickname": "Пользователь " + tag, "tag": tag, "about": "Привет!"}, nil)
+	expectRedirect(t, "профиль "+login, st, loc, "/u/"+tag)
 	return c
 }
 
@@ -152,31 +153,40 @@ func TestUserJourney(t *testing.T) {
 	st, loc, _ = alice.get("/")
 	expectRedirect(t, "главная без профиля", st, loc, "/setup")
 
-	st, _, body := alice.postMultipart("/setup", map[string]string{"nickname": "1bad"}, nil)
-	if st != http.StatusUnprocessableEntity || !strings.Contains(body, "Никнейм") {
-		t.Fatalf("плохой ник: статус %d", st)
+	st, _, body := alice.postMultipart("/setup", map[string]string{"nickname": "Алиса", "tag": "1bad"}, nil)
+	if st != http.StatusUnprocessableEntity || !strings.Contains(body, "Тег") {
+		t.Fatalf("плохой тег: статус %d", st)
 	}
 
-	st, loc, _ = alice.postMultipart("/setup", map[string]string{"nickname": "@Alice_W", "birth_date": "2000-03-12"}, nil)
+	st, loc, _ = alice.postMultipart("/setup", map[string]string{"nickname": " Алиса  Вондерленд ", "tag": "@Alice_W", "birth_date": "2000-03-12"}, nil)
 	expectRedirect(t, "заполнение профиля", st, loc, "/u/Alice_W")
 
-	if st, _, body = alice.get("/u/alice_w"); st != http.StatusOK || !strings.Contains(body, "12 марта 2000") {
+	st, _, body = alice.get("/u/alice_w")
+	if st != http.StatusOK || !strings.Contains(body, "12 марта 2000") || !strings.Contains(body, "Алиса Вондерленд") || !strings.Contains(body, "@Alice_W") {
 		t.Fatalf("страница профиля: статус %d", st)
 	}
 
-	// Второй пользователь находит первого через поиск.
+	// Второй пользователь находит первого через поиск по тегу...
 	bob := register(t, ts, "bob", "bob")
 	_, _, body = bob.get("/api/search?q=@ali")
 	var results []searchResult
-	if err := json.Unmarshal([]byte(body), &results); err != nil || len(results) != 1 || results[0].Nickname != "Alice_W" {
+	if err := json.Unmarshal([]byte(body), &results); err != nil || len(results) != 1 ||
+		results[0].Tag != "Alice_W" || results[0].Nickname != "Алиса Вондерленд" {
 		t.Fatalf("поиск: %s (%v)", body, err)
 	}
-
-	// Занятый ник: другой регистр не помогает.
-	st, _, body = bob.postMultipart("/settings", map[string]string{"nickname": "ALICE_W"}, nil)
-	if st != http.StatusUnprocessableEntity || !strings.Contains(body, "уже занят") {
-		t.Fatalf("занятый ник: статус %d", st)
+	// ...а по никнейму — нет: это просто имя для показа.
+	if _, _, body = bob.get("/api/search?q=" + url.QueryEscape("Алиса")); body != "[]\n" {
+		t.Errorf("поиск по никнейму должен быть пустым, получили %s", body)
 	}
+
+	// Занятый тег: другой регистр не помогает.
+	st, _, body = bob.postMultipart("/settings", map[string]string{"nickname": "Боб", "tag": "ALICE_W"}, nil)
+	if st != http.StatusUnprocessableEntity || !strings.Contains(body, "уже занят") {
+		t.Fatalf("занятый тег: статус %d", st)
+	}
+	// А такой же никнейм, как у Алисы, — можно.
+	st, loc, _ = bob.postMultipart("/settings", map[string]string{"nickname": "Алиса Вондерленд", "tag": "bob"}, nil)
+	expectRedirect(t, "одинаковый никнейм", st, loc, "/u/bob")
 
 	// Картинка сохраняется, а не-картинка отклоняется.
 	st, loc, _ = alice.postMultipart("/photos", nil, map[string][]byte{"photos": pngPixel})

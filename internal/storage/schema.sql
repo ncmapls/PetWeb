@@ -1,16 +1,20 @@
 -- Схема базы данных PetWeb.
 -- Файл вшивается в бинарник (go:embed) и выполняется при каждом запуске.
 -- "IF NOT EXISTS" делает это безопасным: существующие данные не трогаются.
+-- Изменения в таблицах, которые уже есть в старых базах, делает migrate.go.
 
--- Аккаунты. login нужен для входа и никому не показывается,
--- nickname — публичное имя для поиска (NULL, пока профиль не заполнен).
+-- Аккаунты. login нужен для входа и никому не показывается.
+-- tag — уникальный @тег, как username в Telegram: по нему ищут людей,
+-- он же в адресах профиля и чата (NULL, пока профиль не заполнен).
+-- nickname — имя для показа: любое и не обязательно уникальное.
 -- COLLATE NOCASE: уникальность и сравнение без учёта регистра,
--- т.е. "Alex" и "alex" — один и тот же ник.
+-- т.е. "Alex" и "alex" — один и тот же логин или тег.
 CREATE TABLE IF NOT EXISTS users (
 	id            INTEGER PRIMARY KEY AUTOINCREMENT,
 	login         TEXT NOT NULL UNIQUE COLLATE NOCASE,
 	password_hash TEXT NOT NULL,
-	nickname      TEXT UNIQUE COLLATE NOCASE,
+	tag           TEXT UNIQUE COLLATE NOCASE,
+	nickname      TEXT NOT NULL DEFAULT '',
 	avatar        TEXT NOT NULL DEFAULT '',
 	about         TEXT NOT NULL DEFAULT '',
 	birth_date    TEXT NOT NULL DEFAULT '',

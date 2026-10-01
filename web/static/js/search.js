@@ -1,7 +1,10 @@
-// search.js — живой поиск людей по никнейму в левой панели.
+// search.js — живой поиск людей по @тегу в левой панели.
 //
 // Пока в поле что-то введено, вместо списка чатов показываются
 // результаты поиска; клик по человеку открывает чат с ним.
+// Ищут только по тегу (как username в Telegram), никнейм — просто имя
+// для показа. Тег пишется латиницей, поэтому на кириллицу сразу
+// показываем подсказку, не спрашивая сервер.
 // Запрос уходит на /api/search через 250 мс после последнего нажатия
 // клавиши (debounce), чтобы не слать запрос на каждую букву.
 // Предыдущий незавершённый запрос отменяется через AbortController,
@@ -13,8 +16,10 @@ import { session } from "./storage.js";
 
 const DEBOUNCE_MS = 250;
 const KEY = "search";
+// TAG_CHARS — символы, из которых может состоять тег (см. model/validate.go).
+const TAG_CHARS = /^[A-Za-z0-9_]+$/;
 
-// Аватар для строки результата: фото или цветной кружок с буквой.
+// Аватар для строки результата: фото или цветной кружок с первой буквой никнейма.
 function avatarNode(user) {
   if (user.avatar) {
     const img = el("img", "avatar");
@@ -22,21 +27,22 @@ function avatarNode(user) {
     img.alt = "";
     return img;
   }
-  return el("span", "avatar c" + user.color, user.nickname.charAt(0).toUpperCase());
+  const name = user.nickname || user.tag;
+  return el("span", "avatar c" + user.color, name.charAt(0).toUpperCase());
 }
 
-// Перерисовывает список результатов.
+// Перерисовывает список результатов: никнейм, а под ним @тег.
 function renderResults(list, users, query) {
   list.replaceChildren();
   if (users.length === 0) {
-    list.append(el("p", "sidebar-hint", "По запросу «" + query + "» никого не нашли"));
+    list.append(el("p", "sidebar-hint", "Никого с тегом «@" + query + "» не нашли"));
     return;
   }
   for (const user of users) {
     const link = el("a", "chat-item");
-    link.href = "/chat/" + encodeURIComponent(user.nickname);
+    link.href = "/chat/" + encodeURIComponent(user.tag);
     // Подсвечиваем того, с кем сейчас открыт чат.
-    if (decodeURIComponent(location.pathname).toLowerCase() === "/chat/" + user.nickname.toLowerCase()) {
+    if (decodeURIComponent(location.pathname).toLowerCase() === "/chat/" + user.tag.toLowerCase()) {
       link.classList.add("active");
     }
     // Человек найден — поиск больше не нужен: в открытом чате слева
@@ -44,8 +50,8 @@ function renderResults(list, users, query) {
     link.addEventListener("click", () => session.set(KEY, ""));
     const body = el("div", "chat-item-body");
     body.append(
-      el("div", "chat-item-name", user.nickname),
-      el("div", "chat-item-sub", user.about || "@" + user.nickname),
+      el("div", "chat-item-name", user.nickname || user.tag),
+      el("div", "chat-item-sub", "@" + user.tag),
     );
     link.append(avatarNode(user), body);
     list.append(link);
@@ -76,6 +82,10 @@ export function initSearch() {
       return;
     }
     showResults(true);
+    if (!TAG_CHARS.test(query)) {
+      results.replaceChildren(el("p", "sidebar-hint", "Ищем по тегу, а он пишется латиницей: буквы, цифры и «_». Например, @ivan_99"));
+      return;
+    }
     controller = new AbortController();
     try {
       const res = await fetch("/api/search?q=" + encodeURIComponent(query), { signal: controller.signal });

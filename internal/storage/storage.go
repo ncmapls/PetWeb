@@ -29,7 +29,7 @@ var schema string
 var (
 	// ErrNotFound — запись не найдена.
 	ErrNotFound = errors.New("не найдено")
-	// ErrDuplicate — логин или никнейм уже заняты.
+	// ErrDuplicate — логин или тег уже заняты.
 	ErrDuplicate = errors.New("значение уже занято")
 )
 
@@ -38,7 +38,8 @@ type Store struct {
 	db *sql.DB
 }
 
-// Open открывает (или создаёт) файл базы и применяет схему.
+// Open открывает (или создаёт) файл базы, обновляет базу от прошлых
+// версий PetWeb (migrate.go) и применяет схему.
 // Папка для файла создаётся автоматически.
 //
 // Параметры _pragma в строке подключения:
@@ -57,6 +58,12 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Сначала обновляем старые таблицы, потом создаём недостающие:
+	// схема рассчитана уже на новый вид таблиц.
+	if err := migrate(db, path); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("обновление базы: %w", err)
+	}
 	if _, err := db.Exec(schema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("применение схемы: %w", err)
@@ -72,8 +79,8 @@ func (s *Store) Close() error { return s.db.Close() }
 
 // userColumns — общий список колонок для всех SELECT по пользователям.
 // Таблица users везде используется под псевдонимом "u".
-// COALESCE превращает NULL-никнейм в "", чтобы его можно было прочитать в string.
-const userColumns = "u.id, u.login, COALESCE(u.nickname, ''), u.avatar, u.about, u.birth_date"
+// COALESCE превращает NULL-тег в "", чтобы его можно было прочитать в string.
+const userColumns = "u.id, u.login, COALESCE(u.tag, ''), u.nickname, u.avatar, u.about, u.birth_date"
 
 // rowScanner — общий интерфейс *sql.Row и *sql.Rows, чтобы scanUser
 // работал и с одной строкой, и со списком.
@@ -85,7 +92,7 @@ type rowScanner interface {
 // Отдельная функция нужна, чтобы читать пользователя и вместе
 // с другими данными в одной строке (см. список чатов в chats.go).
 func userFields(u *model.User) []any {
-	return []any{&u.ID, &u.Login, &u.Nickname, &u.Avatar, &u.About, &u.BirthDate}
+	return []any{&u.ID, &u.Login, &u.Tag, &u.Nickname, &u.Avatar, &u.About, &u.BirthDate}
 }
 
 // scanUser читает колонки userColumns в model.User.

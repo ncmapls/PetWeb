@@ -13,7 +13,7 @@ import (
 // Handler возвращает корневой обработчик со всеми маршрутами.
 //
 // Используется встроенный роутер net/http (Go 1.22+): он понимает метод
-// в шаблоне ("GET /login") и параметры пути ("/u/{nickname}"), которые
+// в шаблоне ("GET /login") и параметры пути ("/u/{tag}"), которые
 // читаются через r.PathValue. Обёртки requireAuth / requireProfile
 // (middleware.go) пускают только вошедших пользователей и только
 // с заполненным профилем.
@@ -40,16 +40,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.requireProfile(s.home))
 	mux.HandleFunc("GET /settings", s.requireProfile(s.settingsPage))
 	mux.HandleFunc("POST /settings", s.requireProfile(s.settingsSubmit))
-	mux.HandleFunc("GET /u/{nickname}", s.requireProfile(s.profilePage))
+	mux.HandleFunc("GET /u/{tag}", s.requireProfile(s.profilePage))
 	mux.HandleFunc("POST /photos", s.requireProfile(s.photosUpload))
 	mux.HandleFunc("POST /photos/{id}/delete", s.requireProfile(s.photoDelete))
 	mux.HandleFunc("GET /api/search", s.requireProfile(s.searchAPI))
 
 	// Чаты: страница, история, отправка, отметка «прочитано» и файлы.
-	mux.HandleFunc("GET /chat/{nickname}", s.requireProfile(s.chatPage))
-	mux.HandleFunc("GET /chat/{nickname}/messages", s.requireProfile(s.chatMessages))
-	mux.HandleFunc("POST /chat/{nickname}/messages", s.requireProfile(s.sendMessage))
-	mux.HandleFunc("POST /chat/{nickname}/read", s.requireProfile(s.chatRead))
+	mux.HandleFunc("GET /chat/{tag}", s.requireProfile(s.chatPage))
+	mux.HandleFunc("GET /chat/{tag}/messages", s.requireProfile(s.chatMessages))
+	mux.HandleFunc("POST /chat/{tag}/messages", s.requireProfile(s.sendMessage))
+	mux.HandleFunc("POST /chat/{tag}/read", s.requireProfile(s.chatRead))
 	mux.HandleFunc("GET /files/{id}", s.requireProfile(s.chatFile))
 	mux.HandleFunc("GET /api/chats", s.requireProfile(s.dialogsAPI))
 	// Поток событий: новые сообщения и отметки о прочтении (events.go).

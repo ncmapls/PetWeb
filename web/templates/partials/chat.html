@@ -73,7 +73,7 @@
   обновить её, когда в чате что-то меняется.
 */}}
 {{define "dialog"}}
-<a class="chat-item{{if .Active}} active{{end}}" href="/chat/{{.Peer.Nickname}}" data-chat="{{.ChatID}}" data-peer="{{.Peer.ID}}">
+<a class="chat-item{{if .Active}} active{{end}}" href="/chat/{{.Peer.Tag}}" data-chat="{{.ChatID}}" data-peer="{{.Peer.ID}}">
   {{template "avatar" .Peer}}
   <div class="chat-item-body">
     <div class="chat-item-line">
@@ -93,5 +93,5 @@
 
 {{/* "dialogs" — весь список чатов (или подсказка, если чатов ещё нет). */}}
 {{define "dialogs"}}
-{{- range .}}{{template "dialog" .}}{{else}}<p class="sidebar-hint">Здесь появятся ваши переписки.<br>Найдите собеседника через поиск по никнейму.</p>{{end -}}
+{{- range .}}{{template "dialog" .}}{{else}}<p class="sidebar-hint">Здесь появятся ваши переписки.<br>Найдите собеседника через поиск по тегу.</p>{{end -}}
 {{end}}

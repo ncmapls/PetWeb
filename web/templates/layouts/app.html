@@ -30,7 +30,7 @@
       <div class="dropdown">
         <button class="avatar-btn" type="button" data-dropdown-toggle aria-haspopup="true" aria-label="Меню аккаунта">{{template "avatar" .Me}}</button>
         <div class="dropdown-menu dropdown-menu--right" role="menu" hidden>
-          <a class="dropdown-profile" href="/u/{{.Me.Nickname}}">
+          <a class="dropdown-profile" href="/u/{{.Me.Tag}}">
             {{template "avatar" .Me}}
             <div class="chat-item-body">
               <div class="chat-item-name">{{.Me.Nickname}}</div>
@@ -52,7 +52,7 @@
       <h2 class="sidebar-title">Чаты</h2>
       <label class="search">
         {{template "icon-search"}}
-        <input id="search" type="search" placeholder="Поиск людей по никнейму" autocomplete="off" spellcheck="false" aria-label="Поиск людей по никнейму">
+        <input id="search" type="search" placeholder="Поиск людей по @тегу" autocomplete="off" spellcheck="false" aria-label="Поиск людей по тегу">
       </label>
     </div>
 

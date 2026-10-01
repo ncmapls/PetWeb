@@ -32,8 +32,8 @@ func TestAllPagesRender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	me := &model.User{ID: 1, Login: "alice", Nickname: "alice", Avatar: "a.png", About: "Привет", BirthDate: "2000-03-12"}
-	bob := &model.User{ID: 2, Login: "bob", Nickname: "bob"}
+	me := &model.User{ID: 1, Login: "alice", Tag: "alice", Nickname: "Алиса", Avatar: "a.png", About: "Привет", BirthDate: "2000-03-12"}
+	bob := &model.User{ID: 2, Login: "bob", Tag: "bob", Nickname: "Боб"}
 	msgs := testMessages()
 	data := &Page{
 		Me:       me,
@@ -128,11 +128,11 @@ func TestFragments(t *testing.T) {
 		t.Errorf("голосовое: нет длительности или столбиков волны:\n%s", voice)
 	}
 
-	dialog, err := r.Fragment("dialog", Dialog{Dialog: &model.Dialog{ChatID: 7, Peer: &model.User{ID: 2, Nickname: "bob"}, Last: msgs[5], Unread: 3}})
+	dialog, err := r.Fragment("dialog", Dialog{Dialog: &model.Dialog{ChatID: 7, Peer: &model.User{ID: 2, Tag: "bob", Nickname: "Боб Строитель"}, Last: msgs[5], Unread: 3}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`href="/chat/bob"`, `data-chat="7"`, "отчёт.pdf", `class="unread">3<`} {
+	for _, want := range []string{`href="/chat/bob"`, "Боб Строитель", `data-chat="7"`, "отчёт.pdf", `class="unread">3<`} {
 		if !strings.Contains(dialog, want) {
 			t.Errorf("строка списка чатов: нет %q в\n%s", want, dialog)
 		}

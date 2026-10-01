@@ -43,7 +43,7 @@ var pages = []string{
 
 // Form — значения, введённые в форму. При ошибке форма показывается
 // снова, и человеку не нужно вводить всё заново. Поля профиля
-// (Nickname, About, BirthDate) приходят из встроенного model.ProfileInput,
+// (Nickname, Tag, About, BirthDate) приходят из встроенного model.ProfileInput,
 // поэтому в шаблоне они доступны как .Form.Nickname и т.д.
 type Form struct {
 	Login string
@@ -56,12 +56,12 @@ type Page struct {
 	Me      *model.User   // вошедший пользователь (nil на страницах входа/регистрации)
 	Error   string        // текст ошибки над кнопкой формы
 	Form    Form          // введённые значения формы
-	Profile *model.User   // чей профиль открыт (страница /u/{nickname})
+	Profile *model.User   // чей профиль открыт (страница /u/{tag})
 	Photos  []model.Photo // фотографии этого профиля
 	IsOwn   bool          // открыт свой профиль — показываем кнопки управления
 
 	Dialogs  []Dialog    // список чатов в левой панели
-	Peer     *model.User // с кем открыт чат (страница /chat/{nickname})
+	Peer     *model.User // с кем открыт чат (страница /chat/{tag})
 	Messages []Message   // сообщения этого чата, от старых к новым
 	HasMore  bool        // в чате есть сообщения старше показанных
 }
