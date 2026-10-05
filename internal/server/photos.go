@@ -30,7 +30,13 @@ func isUserFileError(err error) bool {
 func (s *Server) photosUpload(w http.ResponseWriter, r *http.Request, me *model.User) {
 	back := "/u/" + me.Tag
 
-	r.Body = http.MaxBytesReader(w, r.Body, maxPhotosPerUpload*media.MaxImageSize+(1<<20))
+	const maxBody = maxPhotosPerUpload*media.MaxImageSize + 1<<20
+	if ok, retry := s.allowUpload(r, me, maxBody); !ok {
+		setFlash(w, limitMessage("Вы загрузили слишком много файлов за час", retry))
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		msg := "Не удалось загрузить фотографии"
 		var tooBig *http.MaxBytesError

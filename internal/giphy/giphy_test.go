@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeGiphy поднимает поддельный GIPHY API. mediaHost — откуда, по его
@@ -31,11 +32,13 @@ func fakeGiphy(t *testing.T, mediaHost string) (*httptest.Server, *[]string) {
 		}
 		switch r.URL.Path {
 		case "/v1/gifs/trending", "/v1/gifs/search":
-			fmt.Fprint(w, `{"data":[
-				{"id":"abc","title":"Кот","images":{"fixed_width":{"url":"https://media.giphy.com/a.gif","webp":"https://media.giphy.com/a.webp","width":"200","height":"150"}}},
+			fmt.Fprintf(w, `{"data":[
+				{"id":"abc","title":"Кот","images":{
+					"original":{"mp4":"%[1]s/media/abc.mp4","mp4_size":"1000"},
+					"fixed_width":{"url":"https://media.giphy.com/a.gif","webp":"https://media.giphy.com/a.webp","width":"200","height":"150"}}},
 				{"id":"def","title":"Без webp","images":{"fixed_width":{"url":"https://media.giphy.com/d.gif","width":"200","height":"100"}}},
 				{"id":"../bad","title":"Плохой id","images":{"fixed_width":{"url":"https://media.giphy.com/x.gif"}}}
-			],"pagination":{"count":3},"meta":{"status":200}}`)
+			],"pagination":{"count":3},"meta":{"status":200}}`, host)
 		case "/v1/gifs/abc":
 			fmt.Fprintf(w, `{"data":{"id":"abc","images":{
 				"original":{"url":"%[1]s/media/abc.gif","mp4":"%[1]s/media/abc.mp4","mp4_size":"1000"},
@@ -52,7 +55,7 @@ func fakeGiphy(t *testing.T, mediaHost string) (*httptest.Server, *[]string) {
 
 func newClient(t *testing.T, key, base string) *Client {
 	t.Helper()
-	c, err := New(key, base)
+	c, err := New(key, base, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,5 +155,79 @@ func TestTrusted(t *testing.T) {
 		if got := c.trusted(u); got != want {
 			t.Errorf("trusted(%s) = %v, ожидали %v", raw, got, want)
 		}
+	}
+}
+
+func TestCache(t *testing.T) {
+	srv, requests := fakeGiphy(t, "")
+	c := newClient(t, "secret-key", srv.URL+"/v1")
+	now := time.Now()
+	c.now = func() time.Time { return now }
+
+	// Один и тот же запрос (без учёта регистра) уходит в GIPHY один раз.
+	for _, q := range []string{"Котики", "котики", "КОТИКИ"} {
+		if gifs, err := c.Search(context.Background(), q); err != nil || len(gifs) != 2 {
+			t.Fatalf("Search(%q): %d гифок, %v", q, len(gifs), err)
+		}
+	}
+	// Найденную гифку можно скачать без запроса к API: адрес файла
+	// уже известен из результатов поиска.
+	body, err := c.Open(context.Background(), "abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body.Close()
+	want := []string{"/v1/gifs/search?q=Котики", "/media/abc.mp4?q="} // в GIPHY уходит запрос как есть
+	if strings.Join(*requests, " ") != strings.Join(want, " ") {
+		t.Errorf("запросы к GIPHY: %v, ожидали %v", *requests, want)
+	}
+
+	// Через 10 минут кэш устаревает — запрос уходит снова.
+	now = now.Add(cacheTTL + time.Second)
+	c.Search(context.Background(), "котики")
+	if n := len(*requests); n != 3 {
+		t.Errorf("после устаревания кэша запросов %d, ожидали 3", n)
+	}
+}
+
+func TestPrune(t *testing.T) {
+	now := time.Now()
+	m := map[string]entry[string]{
+		"old":   {"a", now.Add(-time.Minute)},
+		"fresh": {"b", now.Add(time.Minute)},
+	}
+	if m = prune(m, 5, now); len(m) != 2 {
+		t.Errorf("место есть — ничего не выбрасываем, осталось %d", len(m))
+	}
+	if m = prune(m, 1, now); len(m) != 1 || m["fresh"].value != "b" {
+		t.Errorf("сначала выбрасываются устаревшие: %v", m)
+	}
+	if m = prune(m, 0, now); len(m) != 0 {
+		t.Errorf("если свежих больше, чем места, кэш очищается: %v", m)
+	}
+}
+
+func TestLimit(t *testing.T) {
+	srv, requests := fakeGiphy(t, "")
+	c, err := New("secret-key", srv.URL+"/v1", 2) // 2 запроса в час: сразу доступен один
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Search(context.Background(), "раз"); err != nil {
+		t.Fatal(err)
+	}
+	// Ответ из кэша лимит не тратит.
+	if _, err := c.Search(context.Background(), "раз"); err != nil {
+		t.Fatalf("ответ из кэша: %v", err)
+	}
+	var busy *BusyError
+	if _, err := c.Search(context.Background(), "два"); !errors.As(err, &busy) || busy.Retry < 29*time.Minute {
+		t.Errorf("второй запрос сверх лимита: %v", err)
+	}
+	if _, err := c.Open(context.Background(), "xyz"); !errors.As(err, &busy) {
+		t.Errorf("скачивание неизвестной гифки сверх лимита: %v", err)
+	}
+	if len(*requests) != 1 {
+		t.Errorf("в GIPHY ушло %d запросов, ожидали 1", len(*requests))
 	}
 }

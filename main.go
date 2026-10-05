@@ -59,7 +59,7 @@ func run() error {
 		return fmt.Errorf("папка файлов из чатов: %w", err)
 	}
 
-	gifs, err := giphy.New(cfg.GiphyKey, cfg.GiphyURL)
+	gifs, err := giphy.New(cfg.GiphyKey, cfg.GiphyURL, cfg.GiphyLimit)
 	if err != nil {
 		return fmt.Errorf("GIPHY: %w", err)
 	}
@@ -72,11 +72,16 @@ func run() error {
 		return fmt.Errorf("шаблоны: %w", err)
 	}
 
-	app := server.New(store, images, files, gifs, views, web.Static)
+	app, err := server.New(store, images, files, gifs, views, web.Static, server.Options{RealIPHeader: cfg.RealIPHeader})
+	if err != nil {
+		return fmt.Errorf("сервер: %w", err)
+	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           app.Handler(),
 		ReadHeaderTimeout: 10 * time.Second, // не даём «медленным» клиентам держать соединения вечно
+		IdleTimeout:       2 * time.Minute,  // закрываем соединения, по которым давно ничего не просили
+		MaxHeaderBytes:    64 << 10,         // заголовки запроса — не больше 64 КБ (обычно это пара КБ)
 	}
 	// Открытые вкладки держат с сервером «вечные» соединения /events.
 	// Shutdown ждёт, пока все соединения освободятся, поэтому при

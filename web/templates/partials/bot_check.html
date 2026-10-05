@@ -1,0 +1,23 @@
+{{/*
+  bot-check — защита формы входа или регистрации от ботов
+  (сервер: internal/server/bots.go, браузер: static/js/pow.js).
+
+  - .trap — поле-ловушка: оно спрятано за краем экрана, поэтому человек
+    его не видит и не заполняет, а простой бот заполняет все поля подряд.
+    tabindex="-1" — на него не попасть клавишей Tab, aria-hidden — его
+    не прочитает экранный диктор, autocomplete="off" — его не заполнит
+    браузер.
+  - challenge и pow — задачка и её решение: их заполняет pow.js, пока
+    человек вводит логин и пароль.
+  - <noscript> показывается, только если JavaScript выключен: без него
+    задачку не решить.
+*/}}
+{{define "bot-check"}}
+  <div class="trap" aria-hidden="true">
+    <label for="website">Ваш сайт</label>
+    <input id="website" name="website" tabindex="-1" autocomplete="off">
+  </div>
+  <input type="hidden" name="challenge">
+  <input type="hidden" name="pow">
+  <noscript><div class="alert" role="alert">Включите JavaScript: без него не получится проверить, что вы не робот.</div></noscript>
+{{end}}

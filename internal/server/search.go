@@ -28,7 +28,15 @@ type searchResult struct {
 // Ищет по тегу (см. storage.SearchUsers). Его вызывает search.js по мере
 // набора текста в поле поиска. Ведущий "@" в запросе игнорируется,
 // чтобы работали и "alex", и "@alex".
+//
+// Частота поиска ограничена (limits.go): человеку хватит с запасом,
+// а бот не выкачает список всех пользователей перебором букв.
 func (s *Server) searchAPI(w http.ResponseWriter, r *http.Request, me *model.User) {
+	if ok, retry := s.limits.search.Allow(userKey(me), 1); !ok {
+		setRetryAfter(w, retry)
+		writeJSON(w, http.StatusTooManyRequests, errorJSON{limitMessage("Слишком много поисковых запросов", retry)})
+		return
+	}
 	q := strings.TrimPrefix(strings.TrimSpace(r.URL.Query().Get("q")), "@")
 
 	results := []searchResult{} // пустой срез, а не nil — в JSON будет [], а не null

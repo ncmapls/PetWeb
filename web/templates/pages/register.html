@@ -8,7 +8,7 @@
 <h1>Создайте аккаунт</h1>
 <p class="subtitle">Логин нужен только для входа — другие его не увидят</p>
 
-<form class="form" method="post" action="/register">
+<form class="form" method="post" action="/register" data-pow="register">
   <div class="field">
     <input id="login" name="login" value="{{.Form.Login}}" placeholder=" " required autofocus
            minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}" autocomplete="username" spellcheck="false">
@@ -23,8 +23,10 @@
     <input id="password_confirm" type="password" name="password_confirm" placeholder=" " required minlength="6" maxlength="72" autocomplete="new-password">
     <label for="password_confirm">Повторите пароль</label>
   </div>
+  {{template "bot-check"}}
   {{if .Error}}<div class="alert" role="alert">{{.Error}}</div>{{end}}
-  <button class="btn" type="submit">Продолжить</button>
+  {{/* disabled: кнопку включит pow.js, когда защита от ботов будет готова */}}
+  <button class="btn" type="submit" disabled>Продолжить</button>
 </form>
 
 <p class="switch">Уже есть аккаунт? <a href="/login">Войти</a></p>

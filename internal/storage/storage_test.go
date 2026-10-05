@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -159,5 +160,33 @@ func TestPhotos(t *testing.T) {
 	}
 	if _, err := s.PhotoByID(photos[0].ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("удалённое фото: ожидали ErrNotFound, получили %v", err)
+	}
+}
+
+func TestSecret(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.Secret("device")
+	if err != nil || len(first) != 32 {
+		t.Fatalf("ключ: %x, %v", first, err)
+	}
+	other, _ := s.Secret("other")
+	if bytes.Equal(first, other) {
+		t.Error("у разных ключей должны быть разные значения")
+	}
+	s.Close()
+
+	// После перезапуска (повторного открытия базы) ключ тот же.
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	again, err := s.Secret("device")
+	if err != nil || !bytes.Equal(first, again) {
+		t.Errorf("ключ изменился после перезапуска: %x → %x (%v)", first, again, err)
 	}
 }

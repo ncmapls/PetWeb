@@ -10,11 +10,14 @@
 //   - auth.go, profile.go, photos.go, search.go — обработчики страниц;
 //   - chats.go, messages.go, files.go — чаты, отправка сообщений, файлы;
 //   - stickers.go   — стикеры и GIF: панель в поле ввода, свои стикеры;
-//   - events.go     — «живые» обновления: поток событий для вкладок.
+//   - events.go     — «живые» обновления: поток событий для вкладок;
+//   - limits.go     — ограничения частоты запросов (защита от ботов и спама);
+//   - bots.go       — проверка «человек ли это» на входе и регистрации.
 package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
@@ -25,6 +28,7 @@ import (
 	"github.com/ncmapls/PetWeb/internal/hub"
 	"github.com/ncmapls/PetWeb/internal/media"
 	"github.com/ncmapls/PetWeb/internal/model"
+	"github.com/ncmapls/PetWeb/internal/pow"
 	"github.com/ncmapls/PetWeb/internal/storage"
 	"github.com/ncmapls/PetWeb/internal/view"
 )
@@ -40,11 +44,42 @@ type Server struct {
 	views  *view.Renderer // HTML-шаблоны
 	static fs.FS          // CSS и JS
 	hub    *hub.Hub       // рассылка событий открытым вкладкам
+
+	limits       *limits     // ограничения частоты (limits.go)
+	challenges   *pow.Issuer // задачки для форм входа и регистрации (bots.go)
+	deviceKey    []byte      // ключ подписи cookie «с этого браузера уже входили»
+	realIPHeader string      // заголовок с настоящим IP клиента за прокси (см. Options)
+}
+
+// Options — настройки сервера из переменных окружения (их читает config).
+type Options struct {
+	// RealIPHeader — заголовок, в котором прокси (nginx, Cloudflare)
+	// передаёт настоящий IP клиента: "X-Real-IP", "X-Forwarded-For",
+	// "CF-Connecting-IP". Пусто — сайт работает без прокси, и IP берётся
+	// из самого соединения. Задавайте, только если перед сервером
+	// действительно стоит прокси: иначе бот подделает этот заголовок.
+	RealIPHeader string
 }
 
 // New создаёт сервер из готовых частей (их собирает main.go в корне проекта).
-func New(store *storage.Store, images *media.Store, files *attach.Store, gifs *giphy.Client, views *view.Renderer, static fs.FS) *Server {
-	return &Server{store: store, images: images, files: files, gifs: gifs, views: views, static: static, hub: hub.New()}
+func New(store *storage.Store, images *media.Store, files *attach.Store, gifs *giphy.Client, views *view.Renderer, static fs.FS, opts Options) (*Server, error) {
+	deviceKey, err := store.Secret("device")
+	if err != nil {
+		return nil, fmt.Errorf("секретный ключ: %w", err)
+	}
+	return &Server{
+		store:        store,
+		images:       images,
+		files:        files,
+		gifs:         gifs,
+		views:        views,
+		static:       static,
+		hub:          hub.New(),
+		limits:       newLimits(),
+		challenges:   pow.New(),
+		deviceKey:    deviceKey,
+		realIPHeader: opts.RealIPHeader,
+	}, nil
 }
 
 // Close просит завершиться все открытые потоки событий (/events).

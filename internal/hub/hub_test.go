@@ -71,3 +71,19 @@ func TestClose(t *testing.T) {
 		t.Error("после Close канал Done должен быть закрыт")
 	}
 }
+
+func TestCount(t *testing.T) {
+	h := New()
+	_, off1 := h.Subscribe(1)
+	_, off2 := h.Subscribe(1)
+	_, off3 := h.Subscribe(2)
+	defer off3()
+	if h.Count(1) != 2 || h.Count(2) != 1 || h.Count(3) != 0 {
+		t.Fatalf("вкладок: %d, %d, %d — ожидали 2, 1, 0", h.Count(1), h.Count(2), h.Count(3))
+	}
+	off1()
+	off2()
+	if h.Count(1) != 0 {
+		t.Errorf("после закрытия вкладок осталось %d", h.Count(1))
+	}
+}

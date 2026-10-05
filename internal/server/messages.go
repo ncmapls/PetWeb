@@ -12,9 +12,12 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/ncmapls/PetWeb/internal/attach"
+	"github.com/ncmapls/PetWeb/internal/giphy"
 	"github.com/ncmapls/PetWeb/internal/model"
+	"github.com/ncmapls/PetWeb/internal/storage"
 )
 
 const (
@@ -24,6 +27,8 @@ const (
 	// maxFieldSize — предел для текстовых полей формы: 4096 символов
 	// по 4 байта в худшем случае (эмодзи) — это 16 КБ, берём с запасом.
 	maxFieldSize = 64 << 10
+	// maxMessageBody — предел всего запроса: файл плюс поля формы.
+	maxMessageBody = attach.MaxSize + 1<<20
 )
 
 // sentMessage — одно отправленное сообщение в ответе для JS.
@@ -35,13 +40,16 @@ type sentMessage struct {
 // sendMessage принимает сообщение (POST /chat/{tag}/messages).
 //
 // Порядок действий:
-//  1. Ограничиваем размер запроса (MaxBytesReader) и читаем форму:
+//  1. Проверяем ограничения частоты (limits.go): сообщений, новых
+//     собеседников и объёма загрузок. Это делается до чтения формы,
+//     чтобы не принимать файл, который всё равно не будет отправлен.
+//  2. Ограничиваем размер запроса (MaxBytesReader) и читаем форму:
 //     файлы сразу сохраняются на диск (readMessageForm).
-//  2. Превращаем форму в сообщения и проверяем их. Если что-то не так —
+//  3. Превращаем форму в сообщения и проверяем их. Если что-то не так —
 //     удаляем уже сохранённые файлы.
-//  3. Находим или создаём чат и сохраняем сообщения в базу.
-//  4. Рассылаем их открытым вкладкам обоих собеседников (events.go).
-//  5. Отвечаем: JS получает JSON с готовым HTML сообщений, обычная
+//  4. Находим или создаём чат и сохраняем сообщения в базу.
+//  5. Рассылаем их открытым вкладкам обоих собеседников (events.go).
+//  6. Отвечаем: JS получает JSON с готовым HTML сообщений, обычная
 //     форма — редирект обратно в чат (Post/Redirect/Get).
 func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, me *model.User) {
 	peer := s.chatPeer(w, r, me)
@@ -60,8 +68,33 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, me *model.U
 		setFlash(w, msg)
 		http.Redirect(w, r, back, http.StatusSeeOther)
 	}
+	// limited — ответ «слишком часто, подождите».
+	limited := func(retry time.Duration, what string) {
+		setRetryAfter(w, retry)
+		fail(http.StatusTooManyRequests, limitMessage(what, retry))
+	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, attach.MaxSize+(1<<20))
+	if ok, retry := s.limits.messages.Allow(userKey(me), 1); !ok {
+		limited(retry, "Вы отправляете сообщения слишком часто")
+		return
+	}
+	// Первое сообщение человеку — это новый чат. Таких можно начать
+	// 20 подряд, а дальше 20 в час: так спамер не разошлёт рекламу всем.
+	if _, err := s.store.FindChat(me.ID, peer.ID); errors.Is(err, storage.ErrNotFound) {
+		if ok, retry := s.limits.newChats.Allow(userKey(me), 1); !ok {
+			limited(retry, "Вы начали слишком много новых чатов за час")
+			return
+		}
+	} else if err != nil {
+		s.serverError(w, err)
+		return
+	}
+	if ok, retry := s.allowUpload(r, me, maxMessageBody); !ok {
+		limited(retry, "Вы загрузили слишком много файлов за час")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxMessageBody)
 	form, err := s.readMessageForm(r)
 	if err != nil {
 		var tooBig *http.MaxBytesError
@@ -81,9 +114,12 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, me *model.U
 	msgs, fresh, err := s.buildMessages(r.Context(), me, form)
 	if err != nil {
 		var bad model.ValidationError
+		var busy *giphy.BusyError
 		switch {
 		case errors.As(err, &bad):
 			fail(http.StatusUnprocessableEntity, bad.Error())
+		case errors.As(err, &busy):
+			limited(busy.Retry, "Запросы к GIPHY на этот час закончились")
 		case errors.Is(err, errGiphy):
 			log.Printf("GIF: %v", err)
 			fail(http.StatusBadGateway, "Не удалось скачать GIF с GIPHY, попробуйте ещё раз")

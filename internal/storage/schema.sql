@@ -105,3 +105,13 @@ CREATE TABLE IF NOT EXISTS stickers (
 	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	UNIQUE (user_id, file)
 );
+
+-- ---------- Секретные ключи ----------
+
+-- Ключи, которыми сервер подписывает свои cookie (например, «с этого
+-- браузера уже входили»). Ключ создаётся случайным при первом запуске
+-- и дальше не меняется: подписи остаются верными после перезапуска.
+CREATE TABLE IF NOT EXISTS secrets (
+	name  TEXT PRIMARY KEY,
+	value BLOB NOT NULL
+);

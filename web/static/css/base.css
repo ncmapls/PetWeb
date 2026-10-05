@@ -110,10 +110,12 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 8px; }
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s, transform 0.1s;
+  transition: background 0.15s, transform 0.1s, opacity 0.15s;
 }
 .btn:hover { background: var(--accent-hover); text-decoration: none; }
 .btn:active { transform: scale(0.98); }
+/* Выключенная кнопка — например, «Войти», пока не готова защита от ботов. */
+.btn:disabled { opacity: 0.6; cursor: default; pointer-events: none; }
 .btn .icon { width: 18px; height: 18px; stroke-width: 2.2; }
 .btn-small { height: 34px; padding: 0 12px; font-size: 14px; }
 /* Второстепенная — серая, как «Редактировать профиль» в Facebook. */

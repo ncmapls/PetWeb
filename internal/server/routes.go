@@ -17,6 +17,9 @@ import (
 // читаются через r.PathValue. Обёртки requireAuth / requireProfile
 // (middleware.go) пускают только вошедших пользователей и только
 // с заполненным профилем.
+//
+// Все запросы проходят через две общие обёртки: logRequests пишет их
+// в лог, а limitRequests (limits.go) не даёт одному IP завалить сервер.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
@@ -24,12 +27,14 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /static/", staticHandler(s.static))
 	mux.Handle("GET "+media.URLPrefix, s.images.Handler())
 
-	// Регистрация и вход — доступны всем.
+	// Регистрация и вход — доступны всем. Задачку для защиты этих
+	// форм от ботов браузер берёт по адресу /challenge (bots.go).
 	mux.HandleFunc("GET /register", s.registerPage)
 	mux.HandleFunc("POST /register", s.registerSubmit)
 	mux.HandleFunc("GET /login", s.loginPage)
 	mux.HandleFunc("POST /login", s.loginSubmit)
 	mux.HandleFunc("POST /logout", s.logout)
+	mux.HandleFunc("GET /challenge", s.challengeAPI)
 
 	// Заполнение профиля после регистрации — нужен только вход.
 	mux.HandleFunc("GET /setup", s.requireAuth(s.setupPage))
@@ -61,7 +66,7 @@ func (s *Server) Handler() http.Handler {
 	// Поток событий: новые сообщения и отметки о прочтении (events.go).
 	mux.HandleFunc("GET /events", s.requireProfile(s.events))
 
-	return logRequests(mux)
+	return logRequests(s.limitRequests(mux))
 }
 
 // staticHandler отдаёт CSS и JS по адресу /static/.

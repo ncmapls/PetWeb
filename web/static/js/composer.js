@@ -9,6 +9,8 @@
 //     «отправляющегося». Если не вышло — сообщение краснеет, а клик
 //     по нему отправляет его ещё раз.
 // Сообщения уходят строго по очереди, чтобы не перепутался их порядок.
+// Если их слишком много подряд и сервер просит подождать (защита от
+// спама, см. internal/server/limits.go), очередь ждёт и идёт дальше сама.
 import { el, fromHTML, icon } from "./dom.js";
 import { formatSize } from "./format.js";
 import { appendPending, insertMessages } from "./feed.js";
@@ -130,6 +132,16 @@ function pendingMessage(message) {
   return pending;
 }
 
+// MAX_AUTO_WAIT — сколько (мс) можно подождать и отправить сообщение
+// заново, если сервер ответил «слишком часто» (429).
+const MAX_AUTO_WAIT = 10_000;
+
+// retryDelay — через сколько мс сервер разрешает повторить запрос
+// (заголовок Retry-After в секундах; если его нет — через секунду).
+function retryDelay(xhr) {
+  return (Number(xhr.getResponseHeader("Retry-After")) || 1) * 1000;
+}
+
 // formData собирает форму так же, как её отправила бы обычная HTML-форма.
 function formData(message) {
   const data = new FormData();
@@ -172,10 +184,20 @@ function createSender(chat) {
         if (e.lengthComputable) pending.setProgress(e.loaded / e.total);
       });
       xhr.addEventListener("load", () => {
+        const wait = retryDelay(xhr);
         if (xhr.status === 200 && xhr.response?.messages) {
           pending.node.remove();
           const nodes = xhr.response.messages.flatMap((m) => [...fromHTML(m.html).children]);
           insertMessages(chat, nodes);
+        } else if (xhr.status === 429 && wait <= MAX_AUTO_WAIT) {
+          // Слишком много сообщений подряд (например, выбрали 50 фото):
+          // сервер просит подождать секунду-другую. Ждём и отправляем это
+          // же сообщение снова — очередь просто идёт медленнее, а человеку
+          // ничего делать не нужно. Ждать дольше (новые чаты, лимит
+          // загрузок) — уже ошибка, о ней сообщаем как обычно.
+          pending.setStatus("Ждём очереди…");
+          setTimeout(() => upload(message, pending).then(resolve), wait);
+          return;
         } else if (xhr.responseURL && new URL(xhr.responseURL).pathname === "/login") {
           location.href = "/login"; // сессия закончилась
         } else {

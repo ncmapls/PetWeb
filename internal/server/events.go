@@ -40,12 +40,20 @@ const pingInterval = 25 * time.Second
 // пришло событие, пора отправить ping. После каждой записи вызывается
 // Flush — иначе Go копил бы ответ в буфере, и браузер ничего бы не увидел.
 func (s *Server) events(w http.ResponseWriter, r *http.Request, me *model.User) {
+	events, unsubscribe := s.hub.Subscribe(me.ID)
+	defer unsubscribe()
+	// Каждая вкладка держит соединение и немного памяти сервера, поэтому
+	// у одного человека их не больше maxTabs: иначе бот открыл бы тысячи.
+	// Считаем уже после подписки — так одновременные запросы не проскочат
+	// лимит вместе.
+	if s.hub.Count(me.ID) > maxTabs {
+		http.Error(w, fmt.Sprintf("Открыто больше %d вкладок PetWeb — закройте лишние", maxTabs), http.StatusTooManyRequests)
+		return
+	}
+
 	rc := http.NewResponseController(w)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-
-	events, unsubscribe := s.hub.Subscribe(me.ID)
-	defer unsubscribe()
 
 	// retry — через сколько миллисекунд браузеру переподключаться после обрыва.
 	fmt.Fprint(w, "retry: 3000\n\n")

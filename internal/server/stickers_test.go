@@ -123,15 +123,16 @@ func TestStickers(t *testing.T) {
 }
 
 // fakeGiphyServer — поддельный GIPHY: отдаёт одну гифку "abc" и считает,
-// сколько раз её видео скачали.
-func fakeGiphyServer(t *testing.T) (*giphy.Client, *atomic.Int32) {
+// сколько раз её видео скачали. perHour — лимит запросов к нему в час
+// (0 — как у бесплатного ключа).
+func fakeGiphyServer(t *testing.T, perHour int) (*giphy.Client, *atomic.Int32) {
 	t.Helper()
 	var downloads atomic.Int32
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/gifs/trending", "/v1/gifs/search":
-			fmt.Fprint(w, `{"data":[{"id":"abc","title":"Кот","images":{"fixed_width":{"url":"https://media.giphy.com/abc.gif","width":"200","height":"150"}}}]}`)
+			fmt.Fprintf(w, `{"data":[{"id":"abc","title":"Кот","images":{"original":{"mp4":"%s/media/abc.mp4","mp4_size":"100"},"fixed_width":{"url":"https://media.giphy.com/abc.gif","width":"200","height":"150"}}}]}`, srv.URL)
 		case "/v1/gifs/abc":
 			fmt.Fprintf(w, `{"data":{"id":"abc","images":{"original":{"mp4":"%s/media/abc.mp4","mp4_size":"100"}}}}`, srv.URL)
 		case "/media/abc.mp4":
@@ -142,7 +143,7 @@ func fakeGiphyServer(t *testing.T) (*giphy.Client, *atomic.Int32) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	gifs, err := giphy.New("test-key", srv.URL+"/v1")
+	gifs, err := giphy.New("test-key", srv.URL+"/v1", perHour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,13 +151,8 @@ func fakeGiphyServer(t *testing.T) (*giphy.Client, *atomic.Int32) {
 }
 
 func TestGifs(t *testing.T) {
-	gifs, downloads := fakeGiphyServer(t)
-	app := newTestAppWith(t, gifs)
-	ts := httptest.NewServer(app.Handler())
-	t.Cleanup(func() {
-		app.Close()
-		ts.Close()
-	})
+	gifs, downloads := fakeGiphyServer(t, 0)
+	ts := startServer(t, newTestAppWith(t, gifs, Options{}))
 	alice := register(t, ts, "alice", "alice")
 	bob := register(t, ts, "bob", "bob")
 	carol := register(t, ts, "carol", "carol")

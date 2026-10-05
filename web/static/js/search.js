@@ -87,17 +87,27 @@ export function initSearch() {
       return;
     }
     controller = new AbortController();
+    let message = "Не удалось выполнить поиск, попробуйте ещё раз";
     try {
-      const res = await fetch("/api/search?q=" + encodeURIComponent(query), { signal: controller.signal });
+      const res = await fetch("/api/search?q=" + encodeURIComponent(query), {
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
       if (res.redirected) { // сессия истекла — сервер отправил на страницу входа
         location.href = res.url;
         return;
       }
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!res.ok) {
+        // Сервер объясняет, что не так (например, «Слишком много
+        // поисковых запросов. Попробуйте через 5 секунд.»), — покажем это.
+        const data = await res.json().catch(() => null);
+        if (data?.error) message = data.error;
+        throw new Error("HTTP " + res.status);
+      }
       renderResults(results, await res.json(), query);
     } catch (err) {
       if (err.name !== "AbortError") {
-        results.replaceChildren(el("p", "sidebar-hint", "Не удалось выполнить поиск, попробуйте ещё раз"));
+        results.replaceChildren(el("p", "sidebar-hint", message));
       }
     }
   }

@@ -7,7 +7,7 @@
 <h1>Вход в PetWeb</h1>
 <p class="subtitle">Введите логин и пароль от своего аккаунта</p>
 
-<form class="form" method="post" action="/login">
+<form class="form" method="post" action="/login" data-pow="login">
   <div class="field">
     <input id="login" name="login" value="{{.Form.Login}}" placeholder=" " required autofocus autocomplete="username" spellcheck="false">
     <label for="login">Логин</label>
@@ -16,8 +16,10 @@
     <input id="password" type="password" name="password" placeholder=" " required autocomplete="current-password">
     <label for="password">Пароль</label>
   </div>
+  {{template "bot-check"}}
   {{if .Error}}<div class="alert" role="alert">{{.Error}}</div>{{end}}
-  <button class="btn" type="submit">Войти</button>
+  {{/* disabled: кнопку включит pow.js, когда защита от ботов будет готова */}}
+  <button class="btn" type="submit" disabled>Войти</button>
 </form>
 
 <p class="switch">Нет аккаунта? <a href="/register">Зарегистрироваться</a></p>

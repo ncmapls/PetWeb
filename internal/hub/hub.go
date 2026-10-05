@@ -60,6 +60,15 @@ func (h *Hub) Subscribe(userID int64) (<-chan Event, func()) {
 	return ch, unsubscribe
 }
 
+// Count — сколько вкладок пользователя userID подключено сейчас.
+// По нему сервер не даёт одному человеку (или боту) открыть тысячи
+// соединений /events.
+func (h *Hub) Count(userID int64) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.subs[userID])
+}
+
 // Publish отправляет событие всем вкладкам пользователя userID.
 //
 // Publish никогда не ждёт: если очередь вкладки переполнена (например,

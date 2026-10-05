@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/ncmapls/PetWeb/internal/giphy"
@@ -110,7 +111,13 @@ func (s *Server) pickerAPI(w http.ResponseWriter, r *http.Request, me *model.Use
 // Картинка проверяется и сохраняется так же, как аватар (пакет media):
 // JPEG, PNG, GIF или WebP до 5 МБ. Лучше всего — PNG или WebP с прозрачным фоном.
 func (s *Server) stickerUpload(w http.ResponseWriter, r *http.Request, me *model.User) {
-	r.Body = http.MaxBytesReader(w, r.Body, media.MaxImageSize+(1<<20))
+	const maxBody = media.MaxImageSize + 1<<20
+	if ok, retry := s.allowUpload(r, me, maxBody); !ok {
+		setRetryAfter(w, retry)
+		writeJSON(w, http.StatusTooManyRequests, errorJSON{limitMessage("Вы загрузили слишком много файлов за час", retry)})
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 	if err := r.ParseMultipartForm(1 << 20); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
@@ -194,6 +201,10 @@ func (s *Server) stickerSave(w http.ResponseWriter, r *http.Request, me *model.U
 // gifsAPI ищет гифки на GIPHY (GET /api/gifs?q=...). Пустой запрос —
 // популярные сейчас. Если ключа нет, отвечает enabled=false: панель
 // покажет подсказку, как включить поиск.
+//
+// Ограничений два: у каждого человека — своё (не больше 20 поисков
+// подряд), и общее на весь сайт — столько запросов в час, сколько
+// разрешает ключ GIPHY (его считает пакет giphy).
 func (s *Server) gifsAPI(w http.ResponseWriter, r *http.Request, me *model.User) {
 	type response struct {
 		Enabled bool        `json:"enabled"`
@@ -203,12 +214,26 @@ func (s *Server) gifsAPI(w http.ResponseWriter, r *http.Request, me *model.User)
 		writeJSON(w, http.StatusOK, response{GIFs: []giphy.GIF{}})
 		return
 	}
+	// tooOften — ответ «слишком часто, подождите».
+	tooOften := func(retry time.Duration, what string) {
+		setRetryAfter(w, retry)
+		writeJSON(w, http.StatusTooManyRequests, errorJSON{limitMessage(what, retry)})
+	}
+	if ok, retry := s.limits.gifs.Allow(userKey(me), 1); !ok {
+		tooOften(retry, "Слишком много поисков GIF подряд")
+		return
+	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if utf8.RuneCountInString(q) > maxGifQuery {
 		q = string([]rune(q)[:maxGifQuery])
 	}
 	gifs, err := s.gifs.Search(r.Context(), q)
-	if err != nil {
+	var busy *giphy.BusyError
+	switch {
+	case errors.As(err, &busy):
+		tooOften(busy.Retry, "Запросы к GIPHY на этот час закончились")
+		return
+	case err != nil:
 		log.Printf("поиск GIF: %v", err)
 		writeJSON(w, http.StatusBadGateway, errorJSON{"GIPHY сейчас не отвечает, попробуйте позже"})
 		return
@@ -300,11 +325,14 @@ func (s *Server) giphyFile(ctx context.Context, id string) (m *model.Message, is
 	}
 
 	body, err := s.gifs.Open(ctx, id)
+	var busy *giphy.BusyError
 	switch {
 	case errors.Is(err, giphy.ErrDisabled):
 		return nil, false, model.ValidationError("Поиск GIF не настроен")
 	case errors.Is(err, giphy.ErrNotFound):
 		return nil, false, model.ValidationError("Такой GIF не найден")
+	case errors.As(err, &busy):
+		return nil, false, err // лимит запросов к GIPHY — sendMessage попросит подождать
 	case err != nil:
 		return nil, false, fmt.Errorf("%w: %v", errGiphy, err)
 	}
